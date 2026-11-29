@@ -21,6 +21,39 @@ import (
 	"github.com/valyala/fasthttp"
 )
 
+// relayAccount serves the relays it holds by name, as the gateway's account serves the live store's.
+type relayAccount struct {
+	schemas.Account
+	relays []*schemas.RelayConfig
+}
+
+// GetConfiguredRelays names the relays the account holds.
+func (a relayAccount) GetConfiguredRelays() ([]string, error) {
+	names := make([]string, len(a.relays))
+	for i, cfg := range a.relays {
+		names[i] = cfg.Name
+	}
+	return names, nil
+}
+
+// GetConfigForRelay returns the relay named, or lib.ErrNotFound when the account holds none.
+func (a relayAccount) GetConfigForRelay(name string) (*schemas.RelayConfig, error) {
+	for _, cfg := range a.relays {
+		if cfg.Name == name {
+			return cfg, nil
+		}
+	}
+	return nil, lib.ErrNotFound
+}
+
+// servingRelays builds a relay runtime serving cfgs, loaded from an account as boot loads it.
+func servingRelays(tb testing.TB, cfgs ...*schemas.RelayConfig) *relay.Manager {
+	tb.Helper()
+	manager := relay.NewManager(relayAccount{relays: cfgs}, nil)
+	require.NoError(tb, manager.Reload())
+	return manager
+}
+
 func TestEndpointRequestPath(t *testing.T) {
 	cases := []struct {
 		in, name, path string
@@ -54,12 +87,11 @@ func TestRelayGatewayHandlerRelays(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	manager := relay.NewManager(nil, nil)
-	require.NoError(t, manager.Upsert(&schemas.RelayConfig{
+	manager := servingRelays(t, &schemas.RelayConfig{
 		Name: "tavily", BaseURL: upstream.URL, SkipRouteCheck: true,
 		Auth:       schemas.RelayAuthConfig{Type: schemas.RelayAuthBearer},
 		Credential: &schemas.RelayCredential{Value: schemas.NewSecretVar("sk-endpoint")},
-	}))
+	})
 	router, err := NewRelayGatewayHandler(manager, libtest.WithSettings(t, &lib.Config{}, libtest.Settings{Client: &configstore.ClientConfig{}}), nil)
 	require.NoError(t, err)
 
@@ -112,12 +144,11 @@ func TestRelayGatewayHeadersErrorsAndExtraHeaders(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ok":true}`)
 	}))
 	defer upstream.Close()
-	manager := relay.NewManager(nil, nil)
-	require.NoError(t, manager.Upsert(&schemas.RelayConfig{
+	manager := servingRelays(t, &schemas.RelayConfig{
 		Name: "tavily", BaseURL: upstream.URL, SkipRouteCheck: true,
 		Auth:       schemas.RelayAuthConfig{Type: schemas.RelayAuthBearer},
 		Credential: &schemas.RelayCredential{Value: schemas.NewSecretVar("sk-endpoint")},
-	}))
+	})
 	h, err := NewRelayGatewayHandler(manager, libtest.WithSettings(t, &lib.Config{}, libtest.Settings{Client: &configstore.ClientConfig{}}), nil)
 	require.NoError(t, err)
 
@@ -184,13 +215,12 @@ func serveRelayGatewayHTTP(t *testing.T, h *RelayGatewayHandler) string {
 
 func streamingRelay(t *testing.T, name, upstreamURL string) *RelayGatewayHandler {
 	t.Helper()
-	manager := relay.NewManager(nil, nil)
-	require.NoError(t, manager.Upsert(&schemas.RelayConfig{
+	manager := servingRelays(t, &schemas.RelayConfig{
 		Name: name, BaseURL: upstreamURL,
 		Auth:       schemas.RelayAuthConfig{Type: schemas.RelayAuthBearer},
 		Credential: &schemas.RelayCredential{Value: schemas.NewSecretVar("sk-endpoint")},
 		Routes:     []schemas.RelayRouteConfig{{Method: "POST", Path: "/s", Stream: schemas.Ptr(true)}},
-	}))
+	})
 	h, err := NewRelayGatewayHandler(manager, libtest.WithSettings(t, &lib.Config{}, libtest.Settings{Client: &configstore.ClientConfig{}}), nil)
 	require.NoError(t, err)
 	return h
@@ -304,15 +334,12 @@ func BenchmarkRelayStreamForward(b *testing.B) {
 		_, _ = w.Write(payload)
 	}))
 	defer upstream.Close()
-	manager := relay.NewManager(nil, nil)
-	if err := manager.Upsert(&schemas.RelayConfig{
+	manager := servingRelays(b, &schemas.RelayConfig{
 		Name: "bench", BaseURL: upstream.URL,
 		Auth:       schemas.RelayAuthConfig{Type: schemas.RelayAuthBearer},
 		Credential: &schemas.RelayCredential{Value: schemas.NewSecretVar("sk-endpoint")},
 		Routes:     []schemas.RelayRouteConfig{{Method: "POST", Path: "/s", Stream: schemas.Ptr(true)}},
-	}); err != nil {
-		b.Fatal(err)
-	}
+	})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		b.Fatal(err)

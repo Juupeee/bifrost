@@ -13,27 +13,18 @@ import (
 	"github.com/maximhq/bifrost/framework/livestore"
 	"github.com/maximhq/bifrost/plugins/governance"
 	"github.com/maximhq/bifrost/plugins/logging"
-	"github.com/maximhq/bifrost/transports/v2/bifrost-http/handlers"
 	"github.com/maximhq/bifrost/transports/v2/bifrost-http/lib"
 )
 
-// InitializeRelays builds the Relays manager from the config store, wires it to the core plugin
-// pipeline (so governance and logging see every call) and to the global proxy, and builds its
-// management handler. The handler is built here, with the manager, because a proxy rebuild or a
-// change applied from another node reaches the relays through it as soon as they load;
-// RegisterAPIRoutes registers its routes later, and RegisterInferenceRoutes builds the gateway
-// handler. A handler that cannot be built is logged and boot continues without it. managers is the
-// same object RegisterAPIRoutes receives: it owns relay writes, which a deployment may wrap with its
-// own coordination, and reloads the keys a relay delete touches, as it does for the other governance
-// handlers; nil uses this server. Without a config store there is nothing to serve.
-func (s *BifrostHTTPServer) InitializeRelays(ctx context.Context, managers Managers) {
+// InitializeRelays builds the Relays manager over the account, which serves the relays the live
+// store holds, and wires it to the core plugin pipeline (so governance and logging see every call)
+// and to the global proxy. RegisterAPIRoutes builds its management handler, and
+// RegisterInferenceRoutes its gateway handler. Without a config store there is nothing to serve.
+func (s *BifrostHTTPServer) InitializeRelays(ctx context.Context) {
 	if s.relays != nil || s.Config == nil || s.Config.ConfigStore == nil {
 		return
 	}
-	if managers == nil {
-		managers = s
-	}
-	manager := relay.NewManager(s.Config.ConfigStore, logger)
+	manager := relay.NewManager(lib.NewBaseAccount(s.Config), logger)
 	if s.Client != nil {
 		manager.SetPluginPipeline(
 			func() relay.PluginPipeline { return s.Client.AcquirePluginPipeline() },
@@ -45,15 +36,10 @@ func (s *BifrostHTTPServer) InitializeRelays(ctx context.Context, managers Manag
 		)
 	}
 	manager.SetGlobalProxy(func() (*schemas.ProxyConfig, error) { return lib.InheritedGlobalProxy(s.Config.GlobalProxyConfig()) })
-	if err := manager.Reload(ctx); err != nil {
+	if err := manager.Reload(); err != nil {
 		logger.Warn("failed to load relays: %v", err)
 	}
 	s.relays = manager
-	if h, ok := CreateHandler(handlers.NewRelaysHandler(manager, managers, s.Config)); ok {
-		s.RelaysHandler = h
-		// The server resolves redacted keys for the LLM logs filter data; Relay Logs use the same.
-		h.SetRedactedKeysResolver(s)
-	}
 	if names := manager.Names(); len(names) > 0 {
 		logger.Info("relays initialized: %d endpoint(s)", len(names))
 	}
@@ -124,13 +110,23 @@ func (s *BifrostHTTPServer) startEndpointJobSweeper(reporter jobaccounting.Relay
 	go sweeper.Run(sweepCtx)
 }
 
-// rebuildRelays recompiles every endpoint after the global proxy changes, through the
-// handler so the rebuild is serialized with endpoint writes.
+// rebuildRelays recompiles every endpoint after the global proxy changes, since an endpoint without
+// its own proxy resolved the inherited one when it was built. Every relay's row is read into the live
+// store again first, so each secret a relay reads from the environment or a vault is resolved again,
+// and the endpoints are then rebuilt from the account. A failed read is logged and leaves every
+// endpoint as it was.
 func (s *BifrostHTTPServer) rebuildRelays(ctx context.Context) {
-	if s.RelaysHandler == nil {
+	if s.relays == nil {
 		return
 	}
-	if err := s.RelaysHandler.ReloadFromStore(ctx); err != nil {
+	live, err := s.liveStore()
+	if err == nil {
+		err = live.RefreshKind(ctx, livestore.KindRelay)
+	}
+	if err == nil {
+		err = s.relays.Reload()
+	}
+	if err != nil {
 		logger.Warn("failed to reload relays after a proxy change: %v", err)
 	}
 }
@@ -148,45 +144,42 @@ func (s *BifrostHTTPServer) endpointUsageReporter() jobaccounting.RelayUsageRepo
 
 var errRelaysNotInitialized = errors.New("relays are not initialized")
 
-// CreateRelay is the handlers.RelayManager this server passes to its relays handler: it creates the
-// relay through the relay runtime, then re-reads the stored row into the live store (see
-// refreshRow). It returns the stored config; once the row is saved, a failed re-read is returned
-// with it as a *lib.SavedNotAppliedError, and memory keeps its previous state.
-func (s *BifrostHTTPServer) CreateRelay(ctx context.Context, cfg *schemas.RelayConfig) (*schemas.RelayConfig, error) {
-	if s.relays == nil {
-		return nil, errRelaysNotInitialized
+// ReloadRelay is the handlers.RelayManager this server passes to its relays handler: it brings a
+// relay the handler wrote into memory. It re-reads the relay's row into the live store through
+// lib.RefreshLiveStore, retried with lib.RefreshRetry unless opts are given, then the runtime rebuilds
+// the relay's endpoint from the account. A row gone by the time it is read was deleted meanwhile,
+// so its record and endpoint are dropped. A failed re-read, or an endpoint that does not compile, is
+// a *lib.SavedNotAppliedError, and the endpoint built before stays live; one that does not compile
+// also wraps relay.ErrInvalidConfig. Before the relay runtime is built the record still follows the
+// row, since the runtime is built from the account, and errRelaysNotInitialized says no endpoint was
+// rebuilt.
+func (s *BifrostHTTPServer) ReloadRelay(ctx context.Context, name string, opts ...livestore.RefreshOption) error {
+	if err := s.refreshRow(ctx, livestore.KindRelay, name, opts...); err != nil {
+		return err
 	}
-	stored, err := s.relays.Create(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-	return stored, s.refreshRow(ctx, livestore.KindRelay, stored.Name)
-}
-
-// UpdateRelay replaces one relay through the relay runtime, then re-reads the stored row into the
-// live store (see refreshRow). It returns the written config; once the row is saved, a failed
-// re-read is returned with it as a *lib.SavedNotAppliedError, and the record keeps its previous
-// state.
-func (s *BifrostHTTPServer) UpdateRelay(ctx context.Context, name string, cfg *schemas.RelayConfig) (*schemas.RelayConfig, error) {
-	if s.relays == nil {
-		return nil, errRelaysNotInitialized
-	}
-	updated, err := s.relays.Update(ctx, name, cfg)
-	if err != nil {
-		return nil, err
-	}
-	return updated, s.refreshRow(ctx, livestore.KindRelay, name)
-}
-
-// DeleteRelay deletes one relay through the relay runtime, then drops the relay's record by name,
-// reading nothing, and the keys that held a grant of it are re-read in the same refresh (see
-// removeRecord). Once the delete has committed, a failed re-read is a *lib.SavedNotAppliedError.
-func (s *BifrostHTTPServer) DeleteRelay(ctx context.Context, name string) error {
 	if s.relays == nil {
 		return errRelaysNotInitialized
 	}
-	if err := s.relays.Delete(ctx, name); err != nil {
-		return err
+	if err := s.relays.ReloadRelay(name); err != nil {
+		return &lib.SavedNotAppliedError{Err: err}
 	}
-	return s.removeRecord(ctx, livestore.KindRelay, name)
+	return nil
+}
+
+// RemoveRelay makes memory follow a relay delete the handler committed: the relay's record is
+// dropped by name, reading nothing, and the keys that held a grant of it are re-read in the same
+// refresh (see removeRecord); then the runtime follows the record, which stops serving the relay.
+// The record goes first, so an endpoint a rebuild built from it before it went is removed too. Once
+// the record is gone, a failed re-read is returned as a *lib.SavedNotAppliedError. Before the relay
+// runtime is built the record is dropped all the same, and errRelaysNotInitialized, joined to any
+// re-read failure, says no endpoint followed.
+func (s *BifrostHTTPServer) RemoveRelay(ctx context.Context, name string) error {
+	err := s.removeRecord(ctx, livestore.KindRelay, name)
+	if s.relays == nil {
+		return errors.Join(err, errRelaysNotInitialized)
+	}
+	// With no record the endpoint is removed and this returns nil; it fails only for a relay of the
+	// same name created meanwhile that does not compile, which that create's reload answers.
+	_ = s.relays.ReloadRelay(name)
+	return err
 }

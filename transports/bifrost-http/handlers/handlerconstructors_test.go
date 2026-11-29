@@ -9,6 +9,7 @@ import (
 	"github.com/maximhq/bifrost/core/agent"
 	"github.com/maximhq/bifrost/core/relay"
 	"github.com/maximhq/bifrost/core/schemas"
+	"github.com/maximhq/bifrost/framework/configstore"
 	"github.com/maximhq/bifrost/framework/livestore"
 	"github.com/maximhq/bifrost/framework/livestore/livestoretest"
 	"github.com/maximhq/bifrost/framework/mcp_headers"
@@ -64,6 +65,7 @@ func TestHandlerConstructorsRefuseMissingDependencies(t *testing.T) {
 	resolver := struct{ RedactedKeysResolver }{}
 	logManager := struct{ logging.LogManager }{}
 	toolExecutor := struct{ MCPToolExecutor }{}
+	relayManager := struct{ RelayManager }{}
 
 	for _, tc := range []struct {
 		handler, param string
@@ -140,9 +142,11 @@ func TestHandlerConstructorsRefuseMissingDependencies(t *testing.T) {
 		{"routing", "manager", constructorErr(NewRoutingHandler(nil, nil))},
 		{"rss feeds", "runtime", constructorErr(NewRSSFeedsHandler(nil, nil))},
 		{"session", "live", constructorErr(NewSessionHandler(nil, nil, nil))},
-		{"relays", "runtime", constructorErr(NewRelaysHandler(nil, nil, config))},
-		{"relays", "config", constructorErr(NewRelaysHandler(&relay.Manager{}, nil, nil))},
+		{"relays", "runtime", constructorErr(NewRelaysHandler(nil, relayManager, config))},
 		{"relays", "manager", constructorErr(NewRelaysHandler(&relay.Manager{}, nil, config))},
+		{"relays", "config", constructorErr(NewRelaysHandler(&relay.Manager{}, relayManager, nil))},
+		{"relays", "config.ConfigStore", constructorErr(NewRelaysHandler(&relay.Manager{}, relayManager, config))},
+		{"relays", "live store", constructorErr(NewRelaysHandler(&relay.Manager{}, relayManager, &lib.Config{ConfigStore: struct{ configstore.ConfigStore }{}}))},
 		{"user limits", "reader", constructorErr(NewUserLimitsHandler(nil))},
 		{"virtual mcp", "store", constructorErr(NewVirtualMCPHandler(nil, client, governanceManager, &mockLogger{}))},
 		{"virtual mcp", "client", constructorErr(NewVirtualMCPHandler(config, nil, governanceManager, &mockLogger{}))},

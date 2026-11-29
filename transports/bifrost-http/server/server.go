@@ -244,10 +244,8 @@ type BifrostHTTPServer struct {
 	// agentGatewayManager backs the gRPC binding, which needs the manager
 	// directly rather than through the HTTP handler.
 	agentGatewayManager *agent.Manager
-	// relays serves /relay/{name}/{path}; built by InitializeRelays together with RelaysHandler,
-	// the management handler a clustered server replays relay changes through.
+	// relays serves /relay/{name}/{path}; built by InitializeRelays from the account.
 	relays                 *relay.Manager
-	RelaysHandler          *handlers.RelaysHandler
 	endpointSweeperCancel  context.CancelFunc
 	endpointSweeperMu      sync.Mutex // serializes sweeper restarts from concurrent plugin reloads
 	agentGatewayGRPCServer *handlers.AgentGatewayGRPCServer
@@ -2347,7 +2345,7 @@ func (s *BifrostHTTPServer) UpsertModelPricingAttributes(ctx context.Context, en
 // ReloadProxyConfig re-reads the global proxy settings record after its row was written, through
 // lib.RefreshLiveStore (RefreshRetry unless opts are given), points
 // every outbound client factory at the record, and rebuilds the providers and relays that inherit
-// the proxy. A read that still fails keeps the previous record, changes nothing and returns a
+// the proxy, the relays after reading their rows again (rebuildRelays). A read that still fails keeps the previous record, changes nothing and returns a
 // *lib.SavedNotAppliedError.
 func (s *BifrostHTTPServer) ReloadProxyConfig(ctx context.Context, opts ...livestore.RefreshOption) error {
 	if s.Config == nil {
@@ -3214,12 +3212,15 @@ func (s *BifrostHTTPServer) RegisterAPIRoutes(ctx context.Context, managers Mana
 	if h, ok := CreateHandler(handlers.NewFeatureFlagsHandler(s.Config.FeatureFlags, s.Config.ConfigStore)); ok {
 		h.RegisterRoutes(s.Router, configRoutes...)
 	}
-	// The relays handler is built with its manager (InitializeRelays), only with a config store, since
-	// a proxy rebuild reaches the relays through it before routes exist; its routes are registered here.
-	if s.RelaysHandler != nil {
-		s.RelaysHandler.RegisterRoutes(s.Router, middlewares...)
-		if loggingHandler != nil {
-			s.RelaysHandler.RegisterLogRoutes(s.Router, middlewares...)
+	// The relays manager is built earlier in boot (InitializeRelays), only with a config store.
+	if s.relays != nil {
+		if h, ok := CreateHandler(handlers.NewRelaysHandler(s.relays, managers, s.Config)); ok {
+			// The server resolves redacted keys for the LLM logs filter data; Relay Logs use the same.
+			h.SetRedactedKeysResolver(s)
+			h.RegisterRoutes(s.Router, middlewares...)
+			if loggingHandler != nil {
+				h.RegisterLogRoutes(s.Router, middlewares...)
+			}
 		}
 	}
 	// Going ahead with API handlers
@@ -3889,9 +3890,10 @@ func (s *BifrostHTTPServer) Bootstrap(ctx context.Context) error {
 	tracer.SetObservabilityPlugins(s.CollectObservabilityPlugins(), s.CollectObservabilityLimits())
 	s.TracingMiddleware = handlers.NewTracingMiddleware(tracer)
 
-	// Build the relays and Agent Gateway managers and their handlers before any route is registered;
-	// RegisterAPIRoutes and RegisterAgentGatewayRoutes register the handlers' routes.
-	s.InitializeRelays(s.Ctx, s)
+	// Build the relays manager, and the Agent Gateway manager and its handler, before any route is
+	// registered; RegisterAPIRoutes builds the relays handler with its routes, and
+	// RegisterAgentGatewayRoutes registers the Agent Gateway handler's routes.
+	s.InitializeRelays(s.Ctx)
 	if err = s.InitializeAgentGateway(s.Ctx, s); err != nil {
 		tracer.Stop()
 		if s.WSTicketStore != nil {
