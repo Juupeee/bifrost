@@ -104,6 +104,34 @@ func TestAgentRegistrationPersistenceAndReload(t *testing.T) {
 	require.ErrorIs(t, err, ErrNotFound)
 }
 
+// TestAgentRegistrationCreateAnswersATakenNameAsAlreadyExists checks a create whose name is taken
+// fails with ErrAlreadyExists, both when the check finds the name and when another create takes it
+// after the check, which the database's unique name refuses, rather than with a bare error.
+func TestAgentRegistrationCreateAnswersATakenNameAsAlreadyExists(t *testing.T) {
+	ctx := context.Background()
+	store := setupRDBTestStore(t)
+	registration := func() *schemas.AgentRegistration {
+		return &schemas.AgentRegistration{Name: "planner", AgentCardURL: "https://planner.example/card", Enabled: true}
+	}
+	require.NoError(t, store.CreateAgentRegistration(ctx, registration()))
+	require.ErrorIs(t, store.CreateAgentRegistration(ctx, registration()), ErrAlreadyExists, "the check finds the name")
+
+	// Stands in for another create of the same name committing right after this one counted it.
+	raced := false
+	rival := tables.TableAgentRegistration{Name: "racer", AgentCardURL: "https://racer.example/card", Enabled: true}
+	require.NoError(t, store.DB().Callback().Query().After("gorm:query").Register("bifrost:test_take_name_after_count", func(tx *gorm.DB) {
+		if _, counted := tx.Statement.Dest.(*int64); counted && !raced && tx.Statement.Table == rival.TableName() {
+			raced = true
+			require.NoError(t, tx.Session(&gorm.Session{NewDB: true}).Create(&rival).Error)
+		}
+	}))
+	racer := registration()
+	racer.Name = "racer"
+	err := store.CreateAgentRegistration(ctx, racer)
+	require.True(t, raced, "the rival create ran between the check and the insert")
+	require.ErrorIs(t, err, ErrAlreadyExists, "the database refuses the name")
+}
+
 func TestUpdateAgentRegistrationEncryptsUpdatedCredentials(t *testing.T) {
 	ctx := context.Background()
 	store := setupRDBTestStore(t)

@@ -444,8 +444,8 @@ type ConfigStore interface {
 	GetRelayConfigHashes(ctx context.Context) (map[string]string, error)
 
 	// Agent Gateway registration CRUD. Declared on the interface (not just the
-	// RDB implementation) so wrappers that embed ConfigStore — like the
-	// enterprise config store — forward them and still satisfy agent.Store.
+	// RDB implementation) so wrappers that embed ConfigStore forward them; the
+	// agent handler writes and reads registrations through any ConfigStore.
 	CreateAgentRegistration(ctx context.Context, registration *schemas.AgentRegistration) error
 	UpdateAgentRegistration(ctx context.Context, registration *schemas.AgentRegistration) error
 	ListAgentRegistrations(ctx context.Context) ([]schemas.AgentRegistration, error)

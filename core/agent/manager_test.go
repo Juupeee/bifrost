@@ -165,59 +165,101 @@ func TestWrapJSONStreamErrorReframesJSONReplyAsSSE(t *testing.T) {
 	require.Equal(t, errBody, string(body))
 }
 
+// memoryStore stands in for the account the transport serves agent registrations from, and for
+// the writes its agent routes make: create, update and remove write a registration the way the
+// handler does, then rebuild or retire its runtime the way the handler's manager does once the
+// account serves the change. Only the agent methods of schemas.Account are served.
 type memoryStore struct {
-	mu         sync.Mutex
-	regs       map[string]schemas.AgentRegistration
-	fail       bool
-	failDelete bool
+	schemas.Account
+	mu   sync.Mutex
+	regs map[string]schemas.AgentRegistration
 }
 
-func (s *memoryStore) CreateAgentRegistration(_ context.Context, r *schemas.AgentRegistration) error {
+// GetConfiguredAgents lists the name of every stored registration.
+func (s *memoryStore) GetConfiguredAgents() ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.fail {
-		return context.Canceled
+	names := make([]string, 0, len(s.regs))
+	for name := range s.regs {
+		names = append(names, name)
 	}
-	s.regs[r.Name] = *r
-	return nil
+	return names, nil
 }
-func (s *memoryStore) UpdateAgentRegistration(_ context.Context, r *schemas.AgentRegistration) error {
+
+// GetConfigForAgent returns the stored registration with this name, or ErrNotFound.
+func (s *memoryStore) GetConfigForAgent(name string) (*schemas.AgentRegistration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.fail {
-		return context.Canceled
-	}
-	if _, ok := s.regs[r.Name]; !ok {
-		return ErrNotFound
-	}
-	s.regs[r.Name] = *r
-	return nil
-}
-func (s *memoryStore) ListAgentRegistrations(context.Context) ([]schemas.AgentRegistration, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]schemas.AgentRegistration, 0, len(s.regs))
-	for _, r := range s.regs {
-		out = append(out, r)
-	}
-	return out, nil
-}
-func (s *memoryStore) GetAgentRegistration(_ context.Context, id string) (*schemas.AgentRegistration, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	r, ok := s.regs[id]
+	r, ok := s.regs[name]
 	if !ok {
 		return nil, ErrNotFound
 	}
 	return &r, nil
 }
-func (s *memoryStore) DeleteAgentRegistration(_ context.Context, id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.failDelete {
-		return context.Canceled
+
+// create prepares req through the manager, writes the registration, failing when the name is
+// taken, and rebuilds its runtime from the account.
+func (s *memoryStore) create(ctx context.Context, m *Manager, req CreateRequest) (schemas.AgentRegistrationView, error) {
+	reg, err := m.ValidateCreate(ctx, req)
+	if err != nil {
+		return schemas.AgentRegistrationView{}, err
 	}
-	delete(s.regs, id)
+	s.mu.Lock()
+	if _, ok := s.regs[reg.Name]; ok {
+		s.mu.Unlock()
+		return schemas.AgentRegistrationView{}, errors.New("agent with name '" + reg.Name + "' already exists")
+	}
+	s.regs[reg.Name] = *reg
+	s.mu.Unlock()
+	m.ReloadRegistration(reg.Name)
+	return reg.Redacted(), nil
+}
+
+// update prepares req through the manager onto the stored registration, writes the result and
+// rebuilds its runtime from the account. An unknown name is ErrNotFound.
+func (s *memoryStore) update(ctx context.Context, m *Manager, name string, req UpdateRequest) (schemas.AgentRegistrationView, error) {
+	stored, err := s.GetConfigForAgent(name)
+	if err != nil {
+		return schemas.AgentRegistrationView{}, err
+	}
+	reg, err := m.ValidateUpdate(ctx, stored, req)
+	if err != nil {
+		return schemas.AgentRegistrationView{}, err
+	}
+	s.mu.Lock()
+	s.regs[name] = *reg
+	s.mu.Unlock()
+	m.ReloadRegistration(name)
+	return reg.Redacted(), nil
+}
+
+// remove deletes the registration, then has its runtime follow the account, which serves none.
+func (s *memoryStore) remove(m *Manager, name string) {
+	s.mu.Lock()
+	delete(s.regs, name)
+	s.mu.Unlock()
+	m.ReloadRegistration(name)
+}
+
+// replaceGeneration installs a pre-built generation and retires the previous one
+// outside the lock, so in-flight requests finish on the old client while new
+// requests immediately use the new one. It fails if the runtime is already closed
+// so the caller can retire the unused replacement.
+func (r *runtimeAgent) replaceGeneration(replacement *clientGeneration) error {
+	if replacement == nil {
+		return errors.New("replacement client generation is required")
+	}
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return ErrNotFound
+	}
+	old := r.generation
+	r.generation = replacement
+	r.mu.Unlock()
+	if old != nil {
+		old.retire()
+	}
 	return nil
 }
 
@@ -324,7 +366,7 @@ func TestAgentCardDiscoveryResponseSizeLimit(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(test.body) }))
 			defer server.Close()
-			m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+			m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 			require.NoError(t, err)
 			defer m.Close()
 			resolved, err := m.resolveCard(context.Background(), server.URL, nil, upstreamCredentialID("fixture", "discovery"))
@@ -362,7 +404,7 @@ func TestAgentCardDiscoveryRejectsRedirectWithoutLeakingCredential(t *testing.T)
 			return nil
 		},
 	}
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "", configuredClient, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "", configuredClient, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	_, err = m.resolveCard(context.Background(), redirect.URL, &schemas.UpstreamAuth{Type: schemas.MCPAuthTypeHeaders, Headers: map[string]schemas.SecretVar{"Authorization": *schemas.NewSecretVar("Bearer discovery-secret")}}, upstreamCredentialID("fixture", "discovery"))
@@ -431,10 +473,10 @@ func TestBuildGenerationFiltersInvalidInterfaces(t *testing.T) {
 	}
 	state.mu.Unlock()
 
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	generation, err := m.buildGeneration(context.Background(), runtimeConfig{name: "fixture", agentCardURL: upstream.URL + agentCardPath})
+	generation, err := m.buildGeneration(context.Background(), &schemas.AgentRegistration{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 	require.Len(t, generation.candidates, 1)
 	require.Equal(t, string(a2a.TransportProtocolJSONRPC), generation.candidates[0].transport)
@@ -759,10 +801,11 @@ func TestManagerForwardsToGRPCUpstream(t *testing.T) {
 	cardServer := httptest.NewServer(a2asrv.NewStaticAgentCardHandler(card))
 	defer cardServer.Close()
 
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{
+	_, err = store.create(context.Background(), m, CreateRequest{
 		Name:              "grpc-upstream",
 		AgentCardURL:      cardServer.URL + a2asrv.WellKnownAgentCardPath,
 		CredentialOrigins: []string{"http://" + listener.Addr().String()},
@@ -818,10 +861,10 @@ func TestPublicAgentCardRunsOnePipelineLifecycleAndDenialSkipsDiscovery(t *testi
 	upstream, _, cardState := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 
 	var order []string
@@ -864,32 +907,32 @@ func TestManagerPersistPublishReloadLiveCardAndProxy(t *testing.T) {
 	upstream, _, cardState := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	view, err := m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, VirtualKeyIDs: []string{"vk-1"}})
+	view, err := store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, VirtualKeyIDs: []string{"vk-1"}})
 	require.NoError(t, err)
 	require.Equal(t, upstream.URL+agentCardPath, view.AgentCardURL)
 	encodedView, err := json.Marshal(view)
 	require.NoError(t, err)
 	require.Contains(t, string(encodedView), `"agent_card_url"`)
 	require.NotContains(t, string(encodedView), `"base_url"`)
-	require.Equal(t, int64(1), cardState.calls.Load(), "create discovers and initializes exactly once")
+	require.Equal(t, int64(1), cardState.calls.Load(), "create probes the upstream once and builds the runtime without discovery")
 	// Grant associations remain persistence data; the manager does not use them
 	// when constructing protocol/client runtimes.
 	require.Equal(t, []string{"vk-1"}, view.VirtualKeyIDs)
-	stored, err := store.GetAgentRegistration(context.Background(), view.Name)
+	stored, err := store.GetConfigForAgent(view.Name)
 	require.NoError(t, err)
 	require.Equal(t, []string{"vk-1"}, stored.VirtualKeyIDs)
 	runtime, ok := m.runtimes.load(view.Name)
 	require.True(t, ok)
-	require.Equal(t, runtimeConfig{name: "fixture", agentCardURL: upstream.URL + agentCardPath, credentialOrigins: []string{}}, runtime.config)
-	m2, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	require.Equal(t, stored, runtime.reg, "the runtime holds the registration the account serves")
+	m2, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m2.Close()
 	reloadedRuntime, ok := m2.runtimes.load(view.Name)
 	require.True(t, ok)
-	require.Equal(t, runtimeConfig{name: "fixture", agentCardURL: upstream.URL + agentCardPath, credentialOrigins: []string{}}, reloadedRuntime.config)
+	require.Equal(t, stored, reloadedRuntime.reg, "a runtime built at startup holds the registration the account serves")
 	require.Equal(t, int64(1), cardState.calls.Load(), "startup loads registrations without network discovery")
 	cardState.setName("changed-live")
 	cardHandler, ok := m2.CardHandler(view.Name, "")
@@ -920,7 +963,7 @@ func TestReloadRegistrationReplacesOnlyNamedRuntime(t *testing.T) {
 		"first":  {Name: "first", AgentCardURL: "http://first.example/card", Enabled: true},
 		"second": {Name: "second", AgentCardURL: "http://second.example/card", Enabled: true},
 	}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil)
+	m, err := NewManager(store, nil, "http://gateway", nil)
 	require.NoError(t, err)
 	defer m.Close()
 
@@ -935,9 +978,7 @@ func TestReloadRegistrationReplacesOnlyNamedRuntime(t *testing.T) {
 	store.regs["first"] = updated
 	store.mu.Unlock()
 
-	view, err := m.ReloadRegistration(context.Background(), "first")
-	require.NoError(t, err)
-	require.True(t, view.AllowByDefault)
+	m.ReloadRegistration("first")
 
 	firstAfter, ok := m.runtimes.load("first")
 	require.True(t, ok)
@@ -952,7 +993,7 @@ func TestReloadRegistrationUnpublishesDisabledRuntime(t *testing.T) {
 		"first":  {Name: "first", AgentCardURL: "http://first.example/card", Enabled: true},
 		"second": {Name: "second", AgentCardURL: "http://second.example/card", Enabled: true},
 	}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil)
+	m, err := NewManager(store, nil, "http://gateway", nil)
 	require.NoError(t, err)
 	defer m.Close()
 
@@ -964,9 +1005,7 @@ func TestReloadRegistrationUnpublishesDisabledRuntime(t *testing.T) {
 	store.regs["first"] = disabled
 	store.mu.Unlock()
 
-	view, err := m.ReloadRegistration(context.Background(), "first")
-	require.NoError(t, err)
-	require.False(t, view.Enabled)
+	m.ReloadRegistration("first")
 	_, ok = m.runtimes.load("first")
 	require.False(t, ok)
 	secondAfter, ok := m.runtimes.load("second")
@@ -974,24 +1013,82 @@ func TestReloadRegistrationUnpublishesDisabledRuntime(t *testing.T) {
 	require.Same(t, secondBefore, secondAfter)
 }
 
-func TestRemoveRuntimeRemovesOnlyNamedRuntime(t *testing.T) {
+// TestReloadRegistrationRetiresOnlyTheRemovedRuntime checks that once the account serves no
+// registration for a name, reloading it retires that runtime and leaves every other one as it was.
+func TestReloadRegistrationRetiresOnlyTheRemovedRuntime(t *testing.T) {
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{
 		"first":  {Name: "first", AgentCardURL: "http://first.example/card", Enabled: true},
 		"second": {Name: "second", AgentCardURL: "http://second.example/card", Enabled: true},
 	}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil)
+	m, err := NewManager(store, nil, "http://gateway", nil)
 	require.NoError(t, err)
 	defer m.Close()
 
 	secondBefore, ok := m.runtimes.load("second")
 	require.True(t, ok)
-	m.RemoveRuntime("first")
+	store.remove(m, "first")
 
 	_, ok = m.runtimes.load("first")
 	require.False(t, ok)
 	secondAfter, ok := m.runtimes.load("second")
 	require.True(t, ok)
 	require.Same(t, secondBefore, secondAfter)
+}
+
+// pointerAccount serves agent registrations by pointer, as the transport's live store does, so a
+// test can check that the runtime keeps the value the account returns.
+type pointerAccount struct {
+	schemas.Account
+	regs map[string]*schemas.AgentRegistration
+}
+
+// GetConfiguredAgents lists the name of every served registration.
+func (a *pointerAccount) GetConfiguredAgents() ([]string, error) {
+	names := make([]string, 0, len(a.regs))
+	for name := range a.regs {
+		names = append(names, name)
+	}
+	return names, nil
+}
+
+// GetConfigForAgent returns the served registration itself, or ErrNotFound.
+func (a *pointerAccount) GetConfigForAgent(name string) (*schemas.AgentRegistration, error) {
+	reg, ok := a.regs[name]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return reg, nil
+}
+
+// TestRuntimeReadsItsRegistrationThroughTheAccount checks that a runtime is built from the
+// registration the account serves and keeps its values rather than copies of them, that a changed
+// registration served as a new value replaces the runtime only once the manager is told the record
+// changed, and that a name the account no longer serves is unpublished.
+func TestRuntimeReadsItsRegistrationThroughTheAccount(t *testing.T) {
+	auth := &schemas.UpstreamAuth{Type: schemas.MCPAuthTypeHeaders, Headers: map[string]schemas.SecretVar{"x-api-key": *schemas.NewSecretVar("upstream-secret")}}
+	served := &schemas.AgentRegistration{Name: "alpha", AgentCardURL: "http://alpha.example/card", Enabled: true, RuntimeAuth: auth, CredentialOrigins: []string{"http://alpha.example"}}
+	account := &pointerAccount{regs: map[string]*schemas.AgentRegistration{"alpha": served}}
+	m, err := NewManager(account, nil, "http://gateway", nil)
+	require.NoError(t, err)
+	defer m.Close()
+
+	runtime, ok := m.runtimes.load("alpha")
+	require.True(t, ok, "an enabled registration the account serves is published at construction")
+	require.Same(t, served, runtime.reg, "the runtime keeps the account's value, not a copy")
+
+	account.regs["alpha"] = &schemas.AgentRegistration{Name: "alpha", AgentCardURL: "http://alpha.example/v2/card", Enabled: true}
+	unchanged, ok := m.runtimes.load("alpha")
+	require.True(t, ok)
+	require.Same(t, runtime, unchanged, "the runtime changes only when its manager says the record changed")
+	m.ReloadRegistration("alpha")
+	rebuilt, ok := m.runtimes.load("alpha")
+	require.True(t, ok)
+	require.Same(t, account.regs["alpha"], rebuilt.reg, "the rebuilt runtime holds the new value")
+
+	delete(account.regs, "alpha")
+	m.ReloadRegistration("alpha")
+	_, ok = m.runtimes.load("alpha")
+	require.False(t, ok, "a registration the account no longer serves is unpublished")
 }
 
 func sendThrough(t *testing.T, m *Manager, id string, ctx context.Context, headers http.Header) a2a.SendMessageResult {
@@ -1038,11 +1135,11 @@ func TestManagementViewsFullyRedactCredentialsAndPreserveMetadata(t *testing.T) 
 	upstream, _, _ := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 
-	created, err := m.Create(context.Background(), CreateRequest{
+	created, err := store.create(context.Background(), m, CreateRequest{
 		Name:         "secured",
 		AgentCardURL: upstream.URL + agentCardPath,
 		DiscoveryAuth: &schemas.UpstreamAuth{
@@ -1056,12 +1153,9 @@ func TestManagementViewsFullyRedactCredentialsAndPreserveMetadata(t *testing.T) 
 	})
 	require.NoError(t, err)
 
-	listed, err := m.List(context.Background())
+	stored, err := store.GetConfigForAgent(created.Name)
 	require.NoError(t, err)
-	require.Len(t, listed, 1)
-	got, err := m.Get(context.Background(), created.Name)
-	require.NoError(t, err)
-	for _, view := range []schemas.AgentRegistrationView{created, listed[0], got} {
+	for _, view := range []schemas.AgentRegistrationView{created, stored.Redacted()} {
 		discoveryHeader := view.DiscoveryAuth.Headers["Authorization"]
 		runtimeHeader := view.RuntimeAuth.Headers["x-api-key"]
 		require.Equal(t, schemas.MCPAuthTypeHeaders, view.DiscoveryAuth.Type)
@@ -1106,7 +1200,7 @@ func TestManagerRestartLoadsEnabledRegistrationsWithoutUpstreamDiscovery(t *test
 		"disabled":        {Name: "disabled", AgentCardURL: "http://disabled.invalid", Enabled: false},
 	}}
 
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", &http.Client{Transport: transport})
+	m, err := NewManager(store, nil, "http://gateway", &http.Client{Transport: transport})
 	require.NoError(t, err)
 	defer m.Close()
 	require.Zero(t, discoveryCalls.Load(), "startup must perform no upstream discovery")
@@ -1145,49 +1239,34 @@ func TestCreateValidatesSupportedClientBeforePersisting(t *testing.T) {
 	upstream := httptest.NewServer(a2asrv.NewStaticAgentCardHandler(card))
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 
-	_, err = m.Create(context.Background(), CreateRequest{Name: "unsupported", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "unsupported", AgentCardURL: upstream.URL + agentCardPath})
 	require.Error(t, err)
 	require.Empty(t, store.regs)
 	_, found := m.ProtocolHandler("unsupported")
 	require.False(t, found)
 }
 
-func TestFailedDeleteKeepsRuntimePublished(t *testing.T) {
-	upstream, _, _ := fixture(t, nil, nil)
-	defer upstream.Close()
-	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
-	require.NoError(t, err)
-	defer m.Close()
-	view, err := m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
-	require.NoError(t, err)
-	store.failDelete = true
-	require.Error(t, m.Delete(context.Background(), view.Name))
-	_, found := m.ProtocolHandler(view.Name)
-	require.True(t, found)
-}
-
 func TestConcurrentProxyAndTargetedMutation(t *testing.T) {
 	upstream, exec, _ := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	first, err := m.Create(context.Background(), CreateRequest{Name: "first", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
+	first, err := store.create(context.Background(), m, CreateRequest{Name: "first", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
 	require.NoError(t, err)
-	second, err := m.Create(context.Background(), CreateRequest{Name: "second", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
+	second, err := store.create(context.Background(), m, CreateRequest{Name: "second", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
 	require.NoError(t, err)
 	var wg sync.WaitGroup
 	for range 20 {
 		wg.Add(1)
 		go func() { defer wg.Done(); sendThrough(t, m, first.Name, context.Background(), nil) }()
 	}
-	require.NoError(t, m.Delete(context.Background(), second.Name))
+	store.remove(m, second.Name)
 	_, found := m.runtimes.load(second.Name)
 	require.False(t, found)
 	_, found = m.runtimes.load(first.Name)
@@ -1209,10 +1288,10 @@ func TestAuthCompositionAndPassthroughHeaders(t *testing.T) {
 	state.card.SecurityRequirements = a2a.SecurityRequirementsOptions{{"upstreamKey": {}}, {"upstreamBearer": {}}}
 	state.mu.Unlock()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	view, err := m.Create(context.Background(), CreateRequest{Name: "secured", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
+	view, err := store.create(context.Background(), m, CreateRequest{Name: "secured", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
 	require.NoError(t, err)
 	cardHandler, _ := m.CardHandler(view.Name, "")
 	cardServer := httptest.NewServer(cardHandler)
@@ -1379,12 +1458,12 @@ func TestCardHandlerReadsCurrentAuthenticationPolicy(t *testing.T) {
 
 	var enforce atomic.Bool
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }, AuthPolicy: schemas.AgentGatewayAuthPolicy{
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }, AuthPolicy: schemas.AgentGatewayAuthPolicy{
 		EnforceAuthentication: enforce.Load,
 	}})
 	require.NoError(t, err)
 	defer m.Close()
-	view, err := m.Create(context.Background(), CreateRequest{Name: "dynamic-card", AgentCardURL: upstream.URL + agentCardPath})
+	view, err := store.create(context.Background(), m, CreateRequest{Name: "dynamic-card", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 	handler, ok := m.CardHandler(view.Name, "")
 	require.True(t, ok)
@@ -1399,20 +1478,6 @@ func TestCardHandlerReadsCurrentAuthenticationPolicy(t *testing.T) {
 	require.Equal(t, a2a.SecurityRequirementsOptions{{"upstreamKey": make(a2a.SecuritySchemeScopes, 0)}}, resolve().SecurityRequirements)
 	enforce.Store(true)
 	require.Equal(t, a2a.SecurityRequirementsOptions{{"upstreamKey": make(a2a.SecuritySchemeScopes, 0), "bifrostVirtualKey": make(a2a.SecuritySchemeScopes, 0)}}, resolve().SecurityRequirements)
-}
-
-func TestManagerDoesNotPublishFailedPersistence(t *testing.T) {
-	upstream, _, _ := fixture(t, nil, nil)
-	defer upstream.Close()
-	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}, fail: true}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
-	require.NoError(t, err)
-	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, AllowByDefault: true})
-	require.Error(t, err)
-	count := 0
-	m.runtimes.entries.Range(func(_, _ any) bool { count++; return true })
-	require.Zero(t, count)
 }
 
 func TestCredentialTransportSeparatesBifrostCredential(t *testing.T) {
@@ -1481,9 +1546,9 @@ func (c *fakeSDKClient) Destroy() error { c.destroyed.Add(1); return nil }
 
 func failoverHandler(t *testing.T, clients ...sdkClient) (*Manager, *proxyRequestHandler, *clientGeneration) {
 	t.Helper()
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
 	require.NoError(t, err)
-	runtime := m.buildRuntime(schemas.AgentRegistration{Name: "fixture", Enabled: true})
+	runtime := m.buildRuntime(&schemas.AgentRegistration{Name: "fixture", Enabled: true})
 	candidates := make([]upstreamCandidate, len(clients))
 	for i, client := range clients {
 		candidates[i] = upstreamCandidate{client: client, transport: string(a2a.TransportProtocolJSONRPC)}
@@ -1492,7 +1557,7 @@ func failoverHandler(t *testing.T, clients ...sdkClient) (*Manager, *proxyReques
 	require.NoError(t, runtime.replaceGeneration(generation))
 	m.runtimes.store("fixture", runtime)
 	t.Cleanup(m.Close)
-	return m, &proxyRequestHandler{runtime: runtime, manager: m, config: runtime.config}, generation
+	return m, &proxyRequestHandler{runtime: runtime, manager: m, reg: runtime.reg}, generation
 }
 
 func dialFailure() error {
@@ -1780,7 +1845,7 @@ func TestConcurrentFirstMessagesShareInitializationAndSteadyState(t *testing.T) 
 	upstream, exec, state := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{"fixture": {Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, Enabled: true, AllowByDefault: true}}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	require.Zero(t, state.calls.Load())
@@ -1804,7 +1869,7 @@ func TestSharedInitializationFailureThenRetrySucceeds(t *testing.T) {
 	defer upstream.Close()
 	state.fail.Store(true)
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{"fixture": {Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, Enabled: true}}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	runtime, _ := m.runtimes.load("fixture")
@@ -1835,7 +1900,7 @@ func TestCanceledInitializationWaiterDoesNotCancelSharedAttempt(t *testing.T) {
 	defer upstream.Close()
 	state.discovery = release
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{"fixture": {Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, Enabled: true}}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	runtime, _ := m.runtimes.load("fixture")
@@ -1879,7 +1944,7 @@ func TestLazyInitializationTimeoutAllowsRetry(t *testing.T) {
 	defer server.Close()
 
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{"fixture": {Name: "fixture", AgentCardURL: server.URL, Enabled: true}}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	m.buildTimeout = 20 * time.Millisecond
@@ -1912,11 +1977,11 @@ func TestRefreshTimeoutAllowsRetry(t *testing.T) {
 	}))
 	defer server.Close()
 
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	m.buildTimeout = 20 * time.Millisecond
-	runtime := m.buildRuntime(schemas.AgentRegistration{Name: "fixture", AgentCardURL: server.URL, Enabled: true})
+	runtime := m.buildRuntime(&schemas.AgentRegistration{Name: "fixture", AgentCardURL: server.URL, Enabled: true})
 	source := newClientGeneration(&a2a.AgentCard{Name: "stale"}, &fakeSDKClient{}, string(a2a.TransportProtocolJSONRPC))
 	require.NoError(t, runtime.replaceGeneration(source))
 
@@ -1944,7 +2009,7 @@ func TestCloseDuringInitializationPreventsLatePublish(t *testing.T) {
 	defer upstream.Close()
 	state.discovery = release
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{"fixture": {Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, Enabled: true}}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	runtime, _ := m.runtimes.load("fixture")
 	done := make(chan error, 1)
@@ -1963,14 +2028,14 @@ func TestCapturedCardHandlerStopsAfterDelete(t *testing.T) {
 	upstream, _, state := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 	handler, ok := m.CardHandler("fixture", "")
 	require.True(t, ok)
-	require.NoError(t, m.Delete(context.Background(), "fixture"))
+	store.remove(m, "fixture")
 
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -1981,9 +2046,9 @@ func TestCapturedCardHandlerStopsAfterDelete(t *testing.T) {
 func TestManagerCloseWaitsForGenerationLeaseAndDestroysOnce(t *testing.T) {
 	client := &fakeSDKClient{send: func(context.Context, *a2a.SendMessageRequest) (a2a.SendMessageResult, error) { return nil, nil }}
 	generation := newClientGeneration(&a2a.AgentCard{Name: "fixture"}, client, string(a2a.TransportProtocolJSONRPC))
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
 	require.NoError(t, err)
-	runtime := m.buildRuntime(schemas.AgentRegistration{Name: "fixture", Enabled: true})
+	runtime := m.buildRuntime(&schemas.AgentRegistration{Name: "fixture", Enabled: true})
 	require.NoError(t, runtime.replaceGeneration(generation))
 	m.runtimes.store("fixture", runtime)
 	lease, ok := generation.acquire()
@@ -2072,9 +2137,9 @@ func TestManagerCloseAfterUnaryClientPanic(t *testing.T) {
 func TestManagerCloseIsIdempotent(t *testing.T) {
 	client := &fakeSDKClient{send: func(context.Context, *a2a.SendMessageRequest) (a2a.SendMessageResult, error) { return nil, nil }}
 	generation := newClientGeneration(&a2a.AgentCard{Name: "fixture"}, client, string(a2a.TransportProtocolJSONRPC))
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
 	require.NoError(t, err)
-	runtime := m.buildRuntime(schemas.AgentRegistration{Name: "fixture", Enabled: true})
+	runtime := m.buildRuntime(&schemas.AgentRegistration{Name: "fixture", Enabled: true})
 	require.NoError(t, runtime.replaceGeneration(generation))
 	m.runtimes.store("fixture", runtime)
 
@@ -2091,10 +2156,10 @@ func TestLiveCardStillDiscoversEveryRequest(t *testing.T) {
 	upstream, _, state := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 	handler, _ := m.CardHandler("fixture", "")
 	for range 2 {
@@ -2109,21 +2174,21 @@ func TestUpdateTransitionsAndRedactedSecretPreservation(t *testing.T) {
 	upstream, _, _ := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, Enabled: boolPtr(true), RuntimeAuth: &schemas.UpstreamAuth{Type: schemas.MCPAuthTypeHeaders, Headers: map[string]schemas.SecretVar{"x-api-key": *schemas.NewSecretVar("stored-secret")}}})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath, Enabled: boolPtr(true), RuntimeAuth: &schemas.UpstreamAuth{Type: schemas.MCPAuthTypeHeaders, Headers: map[string]schemas.SecretVar{"x-api-key": *schemas.NewSecretVar("stored-secret")}}})
 	require.NoError(t, err)
 	base := upstream.URL + agentCardPath
-	view, err := m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: &schemas.UpstreamAuth{Type: schemas.MCPAuthTypeHeaders, Headers: map[string]schemas.SecretVar{"x-api-key": *schemas.NewSecretVar("<REDACTED>")}}, VirtualKeyIDs: []string{"new"}})
+	view, err := store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: &schemas.UpstreamAuth{Type: schemas.MCPAuthTypeHeaders, Headers: map[string]schemas.SecretVar{"x-api-key": *schemas.NewSecretVar("<REDACTED>")}}, VirtualKeyIDs: []string{"new"}})
 	require.NoError(t, err)
 	require.False(t, view.Enabled)
 	_, found := m.ProtocolHandler("fixture")
 	require.False(t, found)
-	stored, _ := store.GetAgentRegistration(context.Background(), "fixture")
+	stored, _ := store.GetConfigForAgent("fixture")
 	storedRuntimeHeader := stored.RuntimeAuth.Headers["x-api-key"]
 	require.Equal(t, "stored-secret", storedRuntimeHeader.GetValue())
-	view, err = m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(true)})
+	view, err = store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(true)})
 	require.NoError(t, err)
 	require.True(t, view.Enabled)
 	_, found = m.ProtocolHandler("fixture")
@@ -2140,30 +2205,30 @@ func TestUpdateWritesAnOAuthSecretSwitchedToAReference(t *testing.T) {
 	upstream, _, _ := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	base := upstream.URL + agentCardPath
 	oauth := func(id, secret string) *schemas.UpstreamAuth {
 		return &schemas.UpstreamAuth{Type: schemas.MCPAuthTypeOauth, OAuth: &schemas.UpstreamOAuthConfig{TokenURL: "https://idp.example.com/token", ClientID: schemas.NewSecretVar(id), ClientSecret: schemas.NewSecretVar(secret)}}
 	}
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "leaked-plain")})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "leaked-plain")})
 	require.NoError(t, err)
 
-	_, err = m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "<REDACTED>")})
+	_, err = store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "<REDACTED>")})
 	require.NoError(t, err)
-	stored, _ := store.GetAgentRegistration(context.Background(), "fixture")
+	stored, _ := store.GetConfigForAgent("fixture")
 	require.Equal(t, "leaked-plain", stored.RuntimeAuth.OAuth.ClientSecret.GetValue(), "the masked placeholder keeps the stored secret")
 
-	_, err = m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "env.AGENT_OAUTH_SECRET_V2")})
+	_, err = store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "env.AGENT_OAUTH_SECRET_V2")})
 	require.NoError(t, err)
-	stored, _ = store.GetAgentRegistration(context.Background(), "fixture")
+	stored, _ = store.GetConfigForAgent("fixture")
 	require.True(t, stored.RuntimeAuth.OAuth.ClientSecret.IsFromSecret(), "the switch to a reference is written")
 	require.Equal(t, "rotated", stored.RuntimeAuth.OAuth.ClientSecret.GetValue())
 
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture2", AgentCardURL: base, Enabled: boolPtr(false)})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture2", AgentCardURL: base, Enabled: boolPtr(false)})
 	require.NoError(t, err)
-	_, err = m.Update(context.Background(), "fixture2", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "env.AGENT_OAUTH_SECRET_V2")})
+	_, err = store.update(context.Background(), m, "fixture2", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), RuntimeAuth: oauth("client", "env.AGENT_OAUTH_SECRET_V2")})
 	require.NoError(t, err, "adding OAuth with a reference has nothing to preserve and must be accepted")
 }
 
@@ -2185,28 +2250,26 @@ func TestInspectRestoresMaskedCredentialsOfSavedAgent(t *testing.T) {
 	}))
 	defer tokenServer.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	base := upstream.URL + agentCardPath
-	view, err := m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: base, Enabled: boolPtr(false), DiscoveryAuth: &schemas.UpstreamAuth{
+	view, err := store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: base, Enabled: boolPtr(false), DiscoveryAuth: &schemas.UpstreamAuth{
 		Type:  schemas.MCPAuthTypeOauth,
 		OAuth: &schemas.UpstreamOAuthConfig{TokenURL: tokenServer.URL, ClientID: schemas.NewSecretVar("client"), ClientSecret: schemas.NewSecretVar("secret")},
 	}})
 	require.NoError(t, err)
 	require.True(t, view.DiscoveryAuth.OAuth.ClientSecret.IsMaskedPlaceholder())
 
-	_, err = m.Inspect(context.Background(), "fixture", InspectRequest{AgentCardURL: base, DiscoveryAuth: view.DiscoveryAuth.Redacted()})
+	stored, err := store.GetConfigForAgent("fixture")
+	require.NoError(t, err)
+	_, err = m.Inspect(context.Background(), stored, InspectRequest{AgentCardURL: base, DiscoveryAuth: view.DiscoveryAuth.Redacted()})
 	require.NoError(t, err, "a saved agent's card refetches with its stored credentials")
 	require.Equal(t, int64(1), tokenCalls.Load())
 
-	_, err = m.Inspect(context.Background(), "", InspectRequest{AgentCardURL: base, DiscoveryAuth: view.DiscoveryAuth.Redacted()})
+	_, err = m.Inspect(context.Background(), nil, InspectRequest{AgentCardURL: base, DiscoveryAuth: view.DiscoveryAuth.Redacted()})
 	require.Error(t, err, "an inspection that names no saved agent never restores stored credentials")
 	require.Equal(t, int64(2), tokenCalls.Load())
-
-	_, err = m.Inspect(context.Background(), "missing", InspectRequest{AgentCardURL: base, DiscoveryAuth: view.DiscoveryAuth.Redacted()})
-	require.ErrorIs(t, err, ErrNotFound)
-	require.ErrorIs(t, err, ErrRegistrationLookup)
 }
 
 // TestPreserveMaskedAuthKeepsHeaderReferences checks that only a masked
@@ -2250,22 +2313,24 @@ func TestMaskedTLSCertificatesOfSavedAgentAreRestored(t *testing.T) {
 	require.NoError(t, err)
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	base := card.URL + agentCardPath
-	view, err := m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: base, Enabled: boolPtr(false), DiscoveryAuth: &schemas.UpstreamAuth{
+	view, err := store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: base, Enabled: boolPtr(false), DiscoveryAuth: &schemas.UpstreamAuth{
 		Type: schemas.MCPAuthTypeNone,
 		TLS:  &schemas.UpstreamTLSConfig{CACertPEM: schemas.NewSecretVar(string(certPEM)), ClientCertPEM: schemas.NewSecretVar(string(certPEM)), ClientKeyPEM: schemas.NewSecretVar(string(keyPEM))},
 	}})
 	require.NoError(t, err)
 	require.True(t, view.DiscoveryAuth.TLS.ClientKeyPEM.IsMaskedPlaceholder())
 
-	_, err = m.Inspect(context.Background(), "fixture", InspectRequest{AgentCardURL: base, DiscoveryAuth: view.DiscoveryAuth.Redacted()})
+	stored, err := store.GetConfigForAgent("fixture")
+	require.NoError(t, err)
+	_, err = m.Inspect(context.Background(), stored, InspectRequest{AgentCardURL: base, DiscoveryAuth: view.DiscoveryAuth.Redacted()})
 	require.NoError(t, err, "a saved agent's card refetches with its stored certificates")
 	require.EqualValues(t, 1, cardCalls.Load())
 
-	_, err = m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), DiscoveryAuth: view.DiscoveryAuth.Redacted()})
+	_, err = store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &base, Enabled: boolPtr(false), DiscoveryAuth: view.DiscoveryAuth.Redacted()})
 	require.NoError(t, err, "saving a saved agent keeps its stored certificates")
 	require.Equal(t, string(keyPEM), store.regs["fixture"].DiscoveryAuth.TLS.ClientKeyPEM.GetValue())
 }
@@ -2300,10 +2365,11 @@ func TestInboundRequestCancellationPreservesSDKExecutionLifetime(t *testing.T) {
 		rpc.ServeHTTP(w, r)
 	})
 
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 	protocol, ok := m.ProtocolHandler("fixture")
 	require.True(t, ok)
@@ -2360,10 +2426,11 @@ func TestUpstreamTruncatedResponseFailsWithoutPartialLeakAndOtherCallsRemainHeal
 		}
 		good.ServeHTTP(w, r)
 	})
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 	protocol, _ := m.ProtocolHandler("fixture")
 	proxy := httptest.NewServer(protocol)
@@ -2406,8 +2473,10 @@ func TestStaleStatusRefreshesAfterAdvancingAcrossCachedCandidates(t *testing.T) 
 	}
 	_, handler, _ := failoverHandler(t, stale(&firstCalls), stale(&secondCalls))
 	handler.manager.privateAllowlistFn = func() []string { return []string{"127.0.0.1"} }
+	moved := *handler.runtime.reg
+	moved.AgentCardURL = upstream.URL
 	handler.runtime.mu.Lock()
-	handler.runtime.config.agentCardURL = upstream.URL
+	handler.runtime.reg = &moved
 	handler.runtime.mu.Unlock()
 
 	_, err := handler.SendMessage(context.Background(), &a2a.SendMessageRequest{Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart("first"))})
@@ -2433,14 +2502,14 @@ const unreachableCardURL = "http://127.0.0.1:1" + agentCardPath
 
 func TestCreateDisabledRegistrationSkipsUpstreamDiscovery(t *testing.T) {
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil)
+	m, err := NewManager(store, nil, "http://gateway", nil)
 	require.NoError(t, err)
 	defer m.Close()
 
-	view, err := m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: unreachableCardURL, Enabled: boolPtr(false)})
+	view, err := store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: unreachableCardURL, Enabled: boolPtr(false)})
 	require.NoError(t, err)
 	require.False(t, view.Enabled)
-	stored, err := store.GetAgentRegistration(context.Background(), "fixture")
+	stored, err := store.GetConfigForAgent("fixture")
 	require.NoError(t, err)
 	require.False(t, stored.Enabled)
 	_, found := m.ProtocolHandler("fixture")
@@ -2452,15 +2521,15 @@ func TestCreateDisabledRegistrationSkipsUpstreamDiscovery(t *testing.T) {
 func TestDisablingRegistrationSkipsUpstreamDiscovery(t *testing.T) {
 	upstream, _, _ := fixture(t, nil, nil)
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	defer m.Close()
 	cardURL := upstream.URL + agentCardPath
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: cardURL, AllowByDefault: true})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: cardURL, AllowByDefault: true})
 	require.NoError(t, err)
 	upstream.Close()
 
-	view, err := m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &cardURL, Enabled: boolPtr(false)})
+	view, err := store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &cardURL, Enabled: boolPtr(false)})
 	require.NoError(t, err)
 	require.False(t, view.Enabled)
 	_, found := m.ProtocolHandler("fixture")
@@ -2469,18 +2538,18 @@ func TestDisablingRegistrationSkipsUpstreamDiscovery(t *testing.T) {
 
 func TestEnablingStillValidatesUpstream(t *testing.T) {
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil)
+	m, err := NewManager(store, nil, "http://gateway", nil)
 	require.NoError(t, err)
 	defer m.Close()
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: unreachableCardURL, Enabled: boolPtr(false)})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: unreachableCardURL, Enabled: boolPtr(false)})
 	require.NoError(t, err)
 
 	url := unreachableCardURL
-	_, err = m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &url, Enabled: boolPtr(true)})
+	_, err = store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &url, Enabled: boolPtr(true)})
 	require.Error(t, err)
 	_, found := m.ProtocolHandler("fixture")
 	require.False(t, found)
-	_, err = m.Create(context.Background(), CreateRequest{Name: "other", AgentCardURL: unreachableCardURL, Enabled: boolPtr(true)})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "other", AgentCardURL: unreachableCardURL, Enabled: boolPtr(true)})
 	require.Error(t, err)
 }
 
@@ -2493,7 +2562,7 @@ func TestRegistrationDiscoveryUsesBuildTimeout(t *testing.T) {
 			cardState.discovery = blockDiscovery
 
 			store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-			m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+			m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 			require.NoError(t, err)
 			defer m.Close()
 			m.buildTimeout = 20 * time.Millisecond
@@ -2501,11 +2570,11 @@ func TestRegistrationDiscoveryUsesBuildTimeout(t *testing.T) {
 
 			switch operation {
 			case "create":
-				_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: cardURL})
+				_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: cardURL})
 			case "update":
-				_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: cardURL, Enabled: boolPtr(false)})
+				_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: cardURL, Enabled: boolPtr(false)})
 				require.NoError(t, err)
-				_, err = m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &cardURL, Enabled: boolPtr(true)})
+				_, err = store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &cardURL, Enabled: boolPtr(true)})
 			}
 			require.ErrorIs(t, err, context.DeadlineExceeded)
 		})
@@ -2516,10 +2585,10 @@ func TestManagerCloseWaitsForSupersededRuntimeDrain(t *testing.T) {
 	upstream, _, _ := fixture(t, nil, nil)
 	defer upstream.Close()
 	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	cardURL := upstream.URL + agentCardPath
-	_, err = m.Create(context.Background(), CreateRequest{Name: "fixture", AgentCardURL: cardURL})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "fixture", AgentCardURL: cardURL})
 	require.NoError(t, err)
 	old, ok := m.runtimes.load("fixture")
 	require.True(t, ok)
@@ -2528,7 +2597,7 @@ func TestManagerCloseWaitsForSupersededRuntimeDrain(t *testing.T) {
 	lease, ok := old.generation.acquire()
 	require.True(t, ok)
 
-	_, err = m.Update(context.Background(), "fixture", UpdateRequest{AgentCardURL: &cardURL, Enabled: boolPtr(true)})
+	_, err = store.update(context.Background(), m, "fixture", UpdateRequest{AgentCardURL: &cardURL, Enabled: boolPtr(true)})
 	require.NoError(t, err, "update must not block on the superseded runtime's drain")
 
 	closed := make(chan struct{})
@@ -2671,10 +2740,11 @@ func extensionGatewayManager(t *testing.T, extensions []a2a.AgentExtension) (*ta
 	mux.Handle(agentCardPath, a2asrv.NewStaticAgentCardHandler(card))
 	mux.Handle("/rpc", a2asrv.NewJSONRPCHandler(upstreamHandler))
 
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	t.Cleanup(m.Close)
-	_, err = m.Create(context.Background(), CreateRequest{Name: "tasks", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "tasks", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
 	protocol, ok := m.ProtocolHandler("tasks")
 	require.True(t, ok)
@@ -2849,7 +2919,7 @@ func (p *panickingUpstream) GetTask(context.Context, *a2a.GetTaskRequest) (*a2a.
 }
 
 func TestTransportPanicHandlerReturnsErrorInsteadOfCrashing(t *testing.T) {
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	t.Cleanup(m.Close)
 
@@ -3035,11 +3105,11 @@ func twoAgentGateway(t *testing.T) (*memoryStore, *Manager, map[string]string) {
 		"agent-a": upstreamAgentServer(t, "agent-a", &ownedTaskUpstream{taskID: "task-owned-by-a"}),
 		"agent-b": upstreamAgentServer(t, "agent-b", &ownedTaskUpstream{taskID: "task-owned-by-b"}),
 	}
-	m, err := NewManager(context.Background(), store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	t.Cleanup(m.Close)
 	for name, url := range urls {
-		_, err = m.Create(context.Background(), CreateRequest{Name: name, AgentCardURL: url})
+		_, err = store.create(context.Background(), m, CreateRequest{Name: name, AgentCardURL: url})
 		require.NoError(t, err)
 	}
 	return store, m, urls
@@ -3073,11 +3143,13 @@ func TestHTTPJSONCancelTaskPreservesNativeNotFoundError(t *testing.T) {
 		a2asrv.NewJSONRPCHandler(upstreamHandler).ServeHTTP(w, r)
 	}))
 
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
+	store := &memoryStore{regs: map[string]schemas.AgentRegistration{}}
+	m, err := NewManager(store, nil, "http://gateway", nil, ManagerConfig{PrivateAllowlistProvider: func() []string { return []string{"127.0.0.1"} }})
 	require.NoError(t, err)
 	t.Cleanup(m.Close)
-	_, err = m.Create(context.Background(), CreateRequest{Name: "tasks", AgentCardURL: upstream.URL + agentCardPath})
+	_, err = store.create(context.Background(), m, CreateRequest{Name: "tasks", AgentCardURL: upstream.URL + agentCardPath})
 	require.NoError(t, err)
+	warm(t, m, "tasks")
 	initialCardCalls := cardCalls.Load()
 	initialFallbackCalls := fallbackCalls.Load()
 
@@ -3147,13 +3219,13 @@ func TestForeignTaskIDIsForwardedUpstreamOnSubscribe(t *testing.T) {
 }
 
 func TestProxyRequestHandlerDeferredAndClosedOperations(t *testing.T) {
-	m, err := NewManager(context.Background(), &memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
+	m, err := NewManager(&memoryStore{regs: map[string]schemas.AgentRegistration{}}, nil, "http://gateway", nil)
 	require.NoError(t, err)
 	defer m.Close()
 
 	// A closed runtime must surface an error rather than a fabricated local task.
-	runtime := m.buildRuntime(schemas.AgentRegistration{Name: "gone", Enabled: true})
-	handler := &proxyRequestHandler{runtime: runtime, manager: m, config: runtime.config}
+	runtime := m.buildRuntime(&schemas.AgentRegistration{Name: "gone", Enabled: true})
+	handler := &proxyRequestHandler{runtime: runtime, manager: m, reg: runtime.reg}
 	runtime.close()
 	_, err = handler.GetTask(context.Background(), &a2a.GetTaskRequest{ID: "x"})
 	require.ErrorIs(t, err, ErrNotFound)

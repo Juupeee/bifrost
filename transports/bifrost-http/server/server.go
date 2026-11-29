@@ -2731,55 +2731,53 @@ func (s *BifrostHTTPServer) StartOAuth2SweepWorker(ctx context.Context, shouldSw
 
 var errAgentGatewayNotInitialized = errors.New("agent gateway is not initialized")
 
-// CreateAgentRegistration persists a registration and updates its local runtime.
-func (s *BifrostHTTPServer) CreateAgentRegistration(ctx context.Context, req agent.CreateRequest) (schemas.AgentRegistrationView, error) {
-	if s.agentGatewayManager == nil {
-		return schemas.AgentRegistrationView{}, errAgentGatewayNotInitialized
+// ReloadAgentRegistration is the handlers.AgentManager this server passes to its agent gateway
+// handler: it re-reads a registration's row, just written, into the live store, retried with
+// lib.RefreshRetry unless opts are given, on the node that took the write and on a peer, then
+// rebuilds the agent's runtime from the account. A row gone by the time it is read was deleted
+// meanwhile, so its record is dropped and its runtime retired. When the re-read fails, or there is
+// no live store, the record and the runtime keep their previous state and the error is a
+// *lib.SavedNotAppliedError. Before the agent runtime is built the record still follows the row,
+// since the runtime is built from the account, and errAgentGatewayNotInitialized says no runtime
+// was rebuilt.
+func (s *BifrostHTTPServer) ReloadAgentRegistration(ctx context.Context, name string, opts ...livestore.RefreshOption) error {
+	if err := s.refreshRow(ctx, livestore.KindAgent, name, opts...); err != nil {
+		return err
 	}
-	return s.agentGatewayManager.Create(ctx, req)
-}
-
-// UpdateAgentRegistration replaces a registration and updates its local runtime.
-func (s *BifrostHTTPServer) UpdateAgentRegistration(ctx context.Context, name string, req agent.UpdateRequest) (schemas.AgentRegistrationView, error) {
-	if s.agentGatewayManager == nil {
-		return schemas.AgentRegistrationView{}, errAgentGatewayNotInitialized
-	}
-	return s.agentGatewayManager.Update(ctx, name, req)
-}
-
-// DeleteAgentRegistration deletes a registration, retires its local runtime, then drops the agent's
-// record, and the records that held a grant of the agent are re-read in the same refresh (see
-// removeRecord). Once the delete has committed, a failed re-read is a *lib.SavedNotAppliedError.
-func (s *BifrostHTTPServer) DeleteAgentRegistration(ctx context.Context, name string) error {
 	if s.agentGatewayManager == nil {
 		return errAgentGatewayNotInitialized
 	}
-	if err := s.agentGatewayManager.Delete(ctx, name); err != nil {
-		return err
+	s.agentGatewayManager.ReloadRegistration(name)
+	return nil
+}
+
+// RemoveAgentRegistration drops a deleted registration's record by name, reading nothing, and the
+// records that held a grant of the agent are re-read in the same refresh (see removeRecord); then the
+// runtime follows the record, which retires it. The record goes first, so a rebuild that read it
+// before it went is retired too. The removal stands whatever the re-read returns; a failed re-read is
+// a *lib.SavedNotAppliedError. Before the agent runtime is built the record is dropped all the same,
+// and errAgentGatewayNotInitialized, joined to any re-read failure, says no runtime followed.
+func (s *BifrostHTTPServer) RemoveAgentRegistration(ctx context.Context, name string) error {
+	err := s.removeRecord(ctx, livestore.KindAgent, name)
+	if s.agentGatewayManager == nil {
+		return errors.Join(err, errAgentGatewayNotInitialized)
 	}
-	return s.removeRecord(ctx, livestore.KindAgent, name)
+	s.agentGatewayManager.ReloadRegistration(name)
+	return err
 }
 
 // InitializeAgentGateway builds the Agent Gateway manager, which agent writes and the gRPC binding
-// use, and its handler, once and before any route is registered. The handler is built here, with
-// the manager, because a change applied from another node reaches the agents through it
-// as soon as they load; RegisterAgentGatewayRoutes registers its routes once both middleware chains
-// exist. A handler that cannot be built is logged and boot continues without it. managers is the
-// same object RegisterAPIRoutes receives: it owns registration mutations and reloads virtual keys
-// after grant changes, as it does for the other governance handlers; nil uses this server. Without
-// a config store there is nothing to serve.
-func (s *BifrostHTTPServer) InitializeAgentGateway(ctx context.Context, managers Managers) error {
+// use, once and before any route is registered: it builds each agent from the account, which serves
+// the registrations the live store holds, and keeps push configurations and deliveries in the
+// config store. Its handler and routes are built by RegisterAgentGatewayRoutes. Without a config
+// store there is nothing to serve.
+func (s *BifrostHTTPServer) InitializeAgentGateway(ctx context.Context) error {
 	if s.agentGatewayManager != nil || s.Config == nil || s.Config.ConfigStore == nil {
 		return nil
 	}
-	if managers == nil {
-		managers = s
-	}
-	gatewayStore, ok := s.Config.ConfigStore.(agent.Store)
-	if !ok {
-		return errors.New("config store does not support agent gateway persistence")
-	}
+	account := lib.NewBaseAccount(s.Config)
 	managerConfig := agent.ManagerConfig{
+		PushStore:  s.Config.ConfigStore,
 		AuthPolicy: handlers.AgentGatewayAuthPolicy(s.Config),
 		// Read the external URL live so admin config changes (and their cluster
 		// propagation) apply to card generation and push without a restart.
@@ -2808,17 +2806,14 @@ func (s *BifrostHTTPServer) InitializeAgentGateway(ctx context.Context, managers
 		}
 		return s.TracingMiddleware.GetTracer()
 	}
-	manager, err := agent.NewManager(ctx, gatewayStore, logger, s.Config.GetA2AExternalClientURL(), nil, managerConfig)
+	manager, err := agent.NewManager(account, logger, s.Config.GetA2AExternalClientURL(), nil, managerConfig)
 	if err != nil {
 		return fmt.Errorf("failed to initialize agent gateway: %v", err)
 	}
 	s.agentGatewayManager = manager
-	if h, ok := CreateHandler(handlers.NewAgentGatewayHandler(manager, managers, s.Config, managers)); ok {
-		s.AgentGatewayHandler = h
-	}
 	agentCount := 0
-	if registrations, err := manager.List(ctx); err == nil {
-		agentCount = len(registrations)
+	if names, err := account.GetConfiguredAgents(); err == nil {
+		agentCount = len(names)
 	}
 	pushStatus := "disabled (external client URL not configured)"
 	if s.Config.GetA2AExternalClientURL() != "" {
@@ -2828,12 +2823,21 @@ func (s *BifrostHTTPServer) InitializeAgentGateway(ctx context.Context, managers
 	return nil
 }
 
-// RegisterAgentGatewayRoutes registers every route of the Agent Gateway handler InitializeAgentGateway
-// built and starts the shared gRPC binding. Its management routes take the /api chain and its
-// protocol and push routes the inference chain, so it runs once both chains exist. Without the
-// handler (no config store, or a handler that could not be built) there is nothing to register.
-func (s *BifrostHTTPServer) RegisterAgentGatewayRoutes(apiMiddlewares, inferenceMiddlewares []schemas.BifrostHTTPMiddleware) error {
-	if h := s.AgentGatewayHandler; h != nil {
+// RegisterAgentGatewayRoutes builds the Agent Gateway handler on the manager InitializeAgentGateway
+// built, registers all of its routes and starts the shared gRPC binding. Its management routes take
+// the /api chain and its protocol and push routes the inference chain, so it runs once both chains
+// exist. managers is the same object RegisterAPIRoutes receives: it owns registration mutations and
+// reloads virtual keys after grant changes, as it does for the other governance handlers; nil uses
+// this server. Without the manager (no config store) there is nothing to register.
+func (s *BifrostHTTPServer) RegisterAgentGatewayRoutes(managers Managers, apiMiddlewares, inferenceMiddlewares []schemas.BifrostHTTPMiddleware) error {
+	if s.agentGatewayManager == nil {
+		return nil
+	}
+	if managers == nil {
+		managers = s
+	}
+	if h, ok := CreateHandler(handlers.NewAgentGatewayHandler(s.agentGatewayManager, managers, s.Config, managers)); ok {
+		s.AgentGatewayHandler = h
 		h.RegisterManagementRoutes(s.Router, apiMiddlewares...)
 		protocolMiddlewares := append([]schemas.BifrostHTTPMiddleware{}, inferenceMiddlewares...)
 		validator := s.virtualKeyValidator()
@@ -3890,11 +3894,10 @@ func (s *BifrostHTTPServer) Bootstrap(ctx context.Context) error {
 	tracer.SetObservabilityPlugins(s.CollectObservabilityPlugins(), s.CollectObservabilityLimits())
 	s.TracingMiddleware = handlers.NewTracingMiddleware(tracer)
 
-	// Build the relays manager, and the Agent Gateway manager and its handler, before any route is
-	// registered; RegisterAPIRoutes builds the relays handler with its routes, and
-	// RegisterAgentGatewayRoutes registers the Agent Gateway handler's routes.
+	// Build the relays and Agent Gateway managers before any route is registered; their handlers are
+	// built where their routes are registered.
 	s.InitializeRelays(s.Ctx)
-	if err = s.InitializeAgentGateway(s.Ctx, s); err != nil {
+	if err = s.InitializeAgentGateway(s.Ctx); err != nil {
 		tracer.Stop()
 		if s.WSTicketStore != nil {
 			s.WSTicketStore.Stop()
@@ -3959,7 +3962,7 @@ func (s *BifrostHTTPServer) Bootstrap(ctx context.Context) error {
 
 	err = s.RegisterInferenceRoutes(s.Ctx, inferenceMiddlewares...)
 	if err == nil {
-		err = s.RegisterAgentGatewayRoutes(apiChain, inferenceMiddlewares)
+		err = s.RegisterAgentGatewayRoutes(s, apiChain, inferenceMiddlewares)
 	}
 	if err != nil {
 		s.CloseAgentGateway()

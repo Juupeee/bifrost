@@ -108,12 +108,14 @@ const (
 // immediately instead of retrying.
 var errPushConfigMissing = errors.New("push configuration no longer exists")
 
-// PushStore is the durable persistence contract for the push relay, declared
-// here (like Store) so core does not depend on the framework config store. The
-// config-store getters report a missing row as (nil, nil) so this package needs
-// no store error sentinel. It is satisfied by the framework config store; a
-// Store that does not implement it simply leaves push notifications
-// unsupported and unadvertised.
+// PushStore is the durable persistence contract for the push relay: push
+// configurations and their deliveries are state the gateway owns, not
+// configuration, so they are read and written here rather than served by the
+// account. It is declared here so core does not depend on the framework config
+// store, which satisfies it. The getters report a missing row as (nil, nil) so
+// this package needs no store error sentinel. A manager built without one
+// (ManagerConfig.PushStore) leaves push notifications unsupported and
+// unadvertised.
 type PushStore interface {
 	SaveAgentPushConfig(ctx context.Context, config *schemas.AgentPushConfig) error
 	// BindAgentPushConfigTask attaches a task id to a pending embedded push
@@ -293,7 +295,7 @@ func (h *proxyRequestHandler) CreateTaskPushConfig(ctx context.Context, config *
 	}
 	envelope := h.pushEnvelope(schemas.A2ARequestTypeCreateTaskPushConfig, config.TaskID, config.ID, redactedPushConfigRequest(config))
 	return forwardUpstream(ctx, h, envelope, func(ctx context.Context, client sdkClient) (*a2a.PushConfig, error) {
-		return m.createPushConfig(ctx, client, h.config.name, config)
+		return m.createPushConfig(ctx, client, h.reg.Name, config)
 	}, func(result *a2a.PushConfig) *schemas.BifrostA2AResponse {
 		configID := ""
 		if result != nil {
@@ -411,7 +413,7 @@ func (h *proxyRequestHandler) rewriteEmbeddedPushConfig(ctx context.Context, req
 	if err != nil {
 		return nil, err
 	}
-	agentName := h.config.name
+	agentName := h.reg.Name
 	configID := original.ID
 	if configID == "" {
 		raw := make([]byte, 16)
@@ -498,7 +500,7 @@ func (h *proxyRequestHandler) GetTaskPushConfig(ctx context.Context, req *a2a.Ge
 	}
 	envelope := h.pushEnvelope(schemas.A2ARequestTypeGetTaskPushConfig, req.TaskID, req.ID, req)
 	return runPushLocal(ctx, h, envelope, func(ctx context.Context) (*a2a.PushConfig, error) {
-		stored, err := m.pushStore.GetAgentPushConfig(ctx, h.config.name, string(req.TaskID), req.ID)
+		stored, err := m.pushStore.GetAgentPushConfig(ctx, h.reg.Name, string(req.TaskID), req.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -525,7 +527,7 @@ func (h *proxyRequestHandler) ListTaskPushConfigs(ctx context.Context, req *a2a.
 	envelope.BifrostA2ATaskRequest = &schemas.BifrostA2ATaskRequest{TaskID: string(req.TaskID)}
 	setA2ARequestBody(envelope, req)
 	return runPushLocal(ctx, h, envelope, func(ctx context.Context) (*a2a.ListTaskPushConfigResponse, error) {
-		stored, err := m.pushStore.ListAgentPushConfigs(ctx, h.config.name, string(req.TaskID))
+		stored, err := m.pushStore.ListAgentPushConfigs(ctx, h.reg.Name, string(req.TaskID))
 		if err != nil {
 			return nil, err
 		}
@@ -559,7 +561,7 @@ func (h *proxyRequestHandler) DeleteTaskPushConfig(ctx context.Context, req *a2a
 			return struct{}{}, err
 		}
 		phase := startPhaseSpan(schemas.NewBifrostContext(ctx, schemas.NoDeadline), "a2a.push.db.delete")
-		_, err := m.pushStore.DeleteAgentPushConfig(ctx, h.config.name, string(req.TaskID), req.ID)
+		_, err := m.pushStore.DeleteAgentPushConfig(ctx, h.reg.Name, string(req.TaskID), req.ID)
 		endPhaseSpan(phase)
 		if err != nil {
 			return struct{}{}, err
