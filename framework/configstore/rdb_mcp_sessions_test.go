@@ -199,6 +199,26 @@ func TestOauthBindingLookupsAreScopedByUpstream(t *testing.T) {
 	require.NotNil(t, kept)
 }
 
+// TestDeleteOauthUserTokenDeletesItsOwnersSignIns pins that deleting a
+// credential deletes its owner's sign-ins at the same upstream with it, and
+// no other sign-in.
+func TestDeleteOauthUserTokenDeletesItsOwnersSignIns(t *testing.T) {
+	store := setupMCPSessionsTestStore(t)
+	seedMCPSessionsFixture(t, store)
+	ctx := context.Background()
+
+	require.NoError(t, store.DeleteOauthUserToken(ctx, "agent-tok-user"))
+	tok, err := store.GetOauthUserTokenByID(ctx, "agent-tok-user")
+	require.NoError(t, err)
+	require.Nil(t, tok)
+	gone, err := store.GetOauthUserSessionByID(ctx, "agent-flow-user")
+	require.NoError(t, err)
+	require.Nil(t, gone, "the owner's sign-in at the agent goes with the credential")
+	kept, err := store.GetOauthUserSessionByID(ctx, "sess-pending")
+	require.NoError(t, err)
+	require.NotNil(t, kept, "the same user's sign-in at the MCP client stays")
+}
+
 // TestOauthRowsNormalizeUpstreamKind pins the BeforeSave rule: a row written
 // without a kind is an MCP row, and a row whose columns contradict its kind is
 // refused.
