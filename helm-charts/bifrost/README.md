@@ -4,9 +4,13 @@
 
 Official Helm charts for deploying [Bifrost](https://github.com/maximhq/bifrost) - a high-performance AI gateway with unified interface for multiple providers.
 
-**Latest Version:** 2.1.53
+**Latest Version:** 2.1.54
 
 ## Changelog
+
+### Upcoming
+
+- Added `bifrost.scim.config.disableClaimMerge` (default `false`, every SSO provider), which renders into `scim_config.config.disableClaimMerge`. When `true`, sign-in tokens, refreshed tokens and directory records are treated as complete: a missing attribute is removed instead of keeping its last known value, and a missing role attribute removes the role.
 
 ### 2.1.53
 
