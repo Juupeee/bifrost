@@ -5,6 +5,7 @@ import {
 	currentQuarterIndex,
 	fiscalQuarterNote,
 	formatQuarterPreview,
+	isNeverResetDuration,
 	nextQuarterReset,
 	quarterRanges,
 	resetDurationLabels,
@@ -14,6 +15,7 @@ import {
 import {
 	actionDisabledReason,
 	budgetSignature,
+	formatRateLimitLines,
 	getBudgetOverrideValidUntil,
 	getEffectiveBudgetLimit,
 	hasActiveBudgetOverride,
@@ -109,6 +111,28 @@ describe("quarterly budgets", () => {
 		expect(
 			getBudgetOverrideValidUntil({ max_limit: 100, last_reset: "2026-01-01T00:00:00.000Z", reset_duration: "1Q" }, 1)?.toISOString(),
 		).toBe("2026-04-01T00:00:00.000Z");
+	});
+});
+
+describe("never-resetting windows", () => {
+	it("offers Never last on both the budget and rate-limit lists", () => {
+		expect(budgetResetDurationOptions.at(-1)?.value).toBe("never");
+		expect(resetDurationOptions.at(-1)?.value).toBe("never");
+		expect(resetDurationLabels.never).toBe("Never");
+		expect(isNeverResetDuration("never")).toBe(true);
+		expect(isNeverResetDuration("1M")).toBe(false);
+	});
+
+	it("is not calendar-alignable and has no override expiry", () => {
+		expect(supportsCalendarAlignment("never")).toBe(false);
+		expect(getBudgetOverrideValidUntil({ max_limit: 100, last_reset: "2026-01-01T00:00:00.000Z", reset_duration: "never" }, 1)).toBeNull();
+	});
+
+	it("renders and ranks after every finite window", () => {
+		expect(parseResetPeriod("never")).toBe("never");
+		expect(shortPeriod("never")).toBe("lifetime");
+		expect(periodRank("never")).toBeGreaterThan(periodRank("1Y"));
+		expect(formatRateLimitLines({ request_max_limit: 500, request_reset_duration: "never" })).toEqual(["500 req/lifetime"]);
 	});
 });
 

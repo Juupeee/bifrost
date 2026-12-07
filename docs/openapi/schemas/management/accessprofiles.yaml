@@ -12,7 +12,8 @@ BudgetResetDuration:
     - 1M
     - 1Q
     - 1Y
-  description: Reset duration for a budget.
+    - never
+  description: Reset duration for a budget. `never` keeps usage until it is reset by hand.
 
 RateLimitResetDuration:
   type: string
@@ -22,7 +23,8 @@ RateLimitResetDuration:
     - 1w
     - 1M
     - 1Y
-  description: Reset duration for a rate limit.
+    - never
+  description: Reset duration for a rate limit. `never` keeps the counter until it is reset by hand.
 
 BudgetResetConfig:
   type: object

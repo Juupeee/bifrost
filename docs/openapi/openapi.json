@@ -64445,9 +64445,10 @@
                                           "1w",
                                           "1M",
                                           "1Q",
-                                          "1Y"
+                                          "1Y",
+                                          "never"
                                         ],
-                                        "description": "Reset duration for a budget."
+                                        "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                       },
                                       "reset_config": {
                                         "type": "object",
@@ -64496,9 +64497,10 @@
                                         "1d",
                                         "1w",
                                         "1M",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a rate limit."
+                                      "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                     },
                                     "request_max_limit": {
                                       "type": "number",
@@ -64511,9 +64513,10 @@
                                         "1d",
                                         "1w",
                                         "1M",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a rate limit."
+                                      "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                     },
                                     "token_current_usage": {
                                       "type": "number",
@@ -64553,9 +64556,10 @@
                                     "1w",
                                     "1M",
                                     "1Q",
-                                    "1Y"
+                                    "1Y",
+                                    "never"
                                   ],
-                                  "description": "Reset duration for a budget."
+                                  "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                 },
                                 "reset_config": {
                                   "type": "object",
@@ -64604,9 +64608,10 @@
                                   "1d",
                                   "1w",
                                   "1M",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a rate limit."
+                                "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                               },
                               "request_max_limit": {
                                 "type": "number",
@@ -64619,9 +64624,10 @@
                                   "1d",
                                   "1w",
                                   "1M",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a rate limit."
+                                "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                               },
                               "token_current_usage": {
                                 "type": "number",
@@ -64933,9 +64939,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -64984,9 +64991,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -64999,9 +65007,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -65041,9 +65050,10 @@
                             "1w",
                             "1M",
                             "1Q",
-                            "1Y"
+                            "1Y",
+                            "never"
                           ],
-                          "description": "Reset duration for a budget."
+                          "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                         },
                         "reset_config": {
                           "type": "object",
@@ -65092,9 +65102,10 @@
                           "1d",
                           "1w",
                           "1M",
-                          "1Y"
+                          "1Y",
+                          "never"
                         ],
-                        "description": "Reset duration for a rate limit."
+                        "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                       },
                       "request_max_limit": {
                         "type": "number",
@@ -65107,9 +65118,10 @@
                           "1d",
                           "1w",
                           "1M",
-                          "1Y"
+                          "1Y",
+                          "never"
                         ],
-                        "description": "Reset duration for a rate limit."
+                        "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                       },
                       "token_current_usage": {
                         "type": "number",
@@ -65396,9 +65408,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -65447,9 +65460,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -65462,9 +65476,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -65504,9 +65519,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -65555,9 +65571,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -65570,9 +65587,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -65916,9 +65934,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -65967,9 +65986,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -65982,9 +66002,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -66024,9 +66045,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -66075,9 +66097,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -66090,9 +66113,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -66432,9 +66456,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -66483,9 +66508,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -66498,9 +66524,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -66540,9 +66567,10 @@
                             "1w",
                             "1M",
                             "1Q",
-                            "1Y"
+                            "1Y",
+                            "never"
                           ],
-                          "description": "Reset duration for a budget."
+                          "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                         },
                         "reset_config": {
                           "type": "object",
@@ -66595,9 +66623,10 @@
                               "1d",
                               "1w",
                               "1M",
-                              "1Y"
+                              "1Y",
+                              "never"
                             ],
-                            "description": "Reset duration for a rate limit."
+                            "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                           },
                           "request_max_limit": {
                             "type": "number",
@@ -66610,9 +66639,10 @@
                               "1d",
                               "1w",
                               "1M",
-                              "1Y"
+                              "1Y",
+                              "never"
                             ],
-                            "description": "Reset duration for a rate limit."
+                            "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                           },
                           "token_current_usage": {
                             "type": "number",
@@ -66911,9 +66941,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -66962,9 +66993,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -66977,9 +67009,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -67019,9 +67052,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -67070,9 +67104,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -67085,9 +67120,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -67498,9 +67534,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -67549,9 +67586,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -67564,9 +67602,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -67606,9 +67645,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -67657,9 +67697,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -67672,9 +67713,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -68008,9 +68050,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -68059,9 +68102,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -68074,9 +68118,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -68116,9 +68161,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -68167,9 +68213,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -68182,9 +68229,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -68538,9 +68586,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -68589,9 +68638,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -68604,9 +68654,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -68646,9 +68697,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -68697,9 +68749,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -68712,9 +68765,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -70440,7 +70494,7 @@
                                 },
                                 "reset_duration": {
                                   "type": "string",
-                                  "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                  "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                   "example": "1M"
                                 },
                                 "reset_config": {
@@ -70638,7 +70692,7 @@
                                       },
                                       "reset_duration": {
                                         "type": "string",
-                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                         "example": "1M"
                                       },
                                       "reset_config": {
@@ -70797,7 +70851,7 @@
                                             },
                                             "reset_duration": {
                                               "type": "string",
-                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                               "example": "1M"
                                             },
                                             "reset_config": {
@@ -71100,7 +71154,7 @@
                                               },
                                               "reset_duration": {
                                                 "type": "string",
-                                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                                 "example": "1M"
                                               },
                                               "reset_config": {
@@ -71519,7 +71573,7 @@
                         },
                         "reset_duration": {
                           "type": "string",
-                          "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                          "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                           "example": "1M"
                         },
                         "reset_config": {
@@ -71717,7 +71771,7 @@
                               },
                               "reset_duration": {
                                 "type": "string",
-                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                 "example": "1M"
                               },
                               "reset_config": {
@@ -71876,7 +71930,7 @@
                                     },
                                     "reset_duration": {
                                       "type": "string",
-                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                       "example": "1M"
                                     },
                                     "reset_config": {
@@ -72215,7 +72269,7 @@
                               },
                               "reset_duration": {
                                 "type": "string",
-                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                 "example": "1M"
                               },
                               "reset_config": {
@@ -72413,7 +72467,7 @@
                                     },
                                     "reset_duration": {
                                       "type": "string",
-                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                       "example": "1M"
                                     },
                                     "reset_config": {
@@ -72572,7 +72626,7 @@
                                           },
                                           "reset_duration": {
                                             "type": "string",
-                                            "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                            "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                             "example": "1M"
                                           },
                                           "reset_config": {
@@ -72875,7 +72929,7 @@
                                             },
                                             "reset_duration": {
                                               "type": "string",
-                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                               "example": "1M"
                                             },
                                             "reset_config": {
@@ -73306,7 +73360,7 @@
                               },
                               "reset_duration": {
                                 "type": "string",
-                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                 "example": "1M"
                               },
                               "reset_config": {
@@ -73504,7 +73558,7 @@
                                     },
                                     "reset_duration": {
                                       "type": "string",
-                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                       "example": "1M"
                                     },
                                     "reset_config": {
@@ -73663,7 +73717,7 @@
                                           },
                                           "reset_duration": {
                                             "type": "string",
-                                            "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                            "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                             "example": "1M"
                                           },
                                           "reset_config": {
@@ -73966,7 +74020,7 @@
                                             },
                                             "reset_duration": {
                                               "type": "string",
-                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                               "example": "1M"
                                             },
                                             "reset_config": {
@@ -74375,7 +74429,7 @@
                         },
                         "reset_duration": {
                           "type": "string",
-                          "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                          "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                           "example": "1M"
                         },
                         "reset_config": {
@@ -74581,7 +74635,7 @@
                               },
                               "reset_duration": {
                                 "type": "string",
-                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                 "example": "1M"
                               },
                               "reset_config": {
@@ -74740,7 +74794,7 @@
                                     },
                                     "reset_duration": {
                                       "type": "string",
-                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                       "example": "1M"
                                     },
                                     "reset_config": {
@@ -75086,7 +75140,7 @@
                               },
                               "reset_duration": {
                                 "type": "string",
-                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                 "example": "1M"
                               },
                               "reset_config": {
@@ -75284,7 +75338,7 @@
                                     },
                                     "reset_duration": {
                                       "type": "string",
-                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                      "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                       "example": "1M"
                                     },
                                     "reset_config": {
@@ -75443,7 +75497,7 @@
                                           },
                                           "reset_duration": {
                                             "type": "string",
-                                            "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                            "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                             "example": "1M"
                                           },
                                           "reset_config": {
@@ -75746,7 +75800,7 @@
                                             },
                                             "reset_duration": {
                                               "type": "string",
-                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                               "example": "1M"
                                             },
                                             "reset_config": {
@@ -76236,7 +76290,7 @@
                                         },
                                         "reset_duration": {
                                           "type": "string",
-                                          "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                          "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                           "example": "1M"
                                         },
                                         "reset_config": {
@@ -76627,7 +76681,7 @@
                                       },
                                       "reset_duration": {
                                         "type": "string",
-                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                         "example": "1M"
                                       },
                                       "reset_config": {
@@ -77035,7 +77089,7 @@
                                 },
                                 "reset_duration": {
                                   "type": "string",
-                                  "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                  "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                   "example": "1M"
                                 },
                                 "reset_config": {
@@ -77357,7 +77411,7 @@
                                       },
                                       "reset_duration": {
                                         "type": "string",
-                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                         "example": "1M"
                                       },
                                       "reset_config": {
@@ -77854,7 +77908,7 @@
                                 },
                                 "reset_duration": {
                                   "type": "string",
-                                  "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                  "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                   "example": "1M"
                                 },
                                 "reset_config": {
@@ -78052,7 +78106,7 @@
                                       },
                                       "reset_duration": {
                                         "type": "string",
-                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                        "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                         "example": "1M"
                                       },
                                       "reset_config": {
@@ -78211,7 +78265,7 @@
                                             },
                                             "reset_duration": {
                                               "type": "string",
-                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                              "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                               "example": "1M"
                                             },
                                             "reset_config": {
@@ -78514,7 +78568,7 @@
                                               },
                                               "reset_duration": {
                                                 "type": "string",
-                                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`. Only day-or-longer windows can be calendar-aligned.",
+                                                "description": "Reset window as a number and a unit, for example `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q`, `1Y`, or `never` for a budget that never resets. Only day-or-longer windows can be calendar-aligned.",
                                                 "example": "1M"
                                               },
                                               "reset_config": {
@@ -83139,9 +83193,10 @@
                                           "1w",
                                           "1M",
                                           "1Q",
-                                          "1Y"
+                                          "1Y",
+                                          "never"
                                         ],
-                                        "description": "Reset duration for a budget."
+                                        "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                       },
                                       "reset_config": {
                                         "type": "object",
@@ -83190,9 +83245,10 @@
                                         "1d",
                                         "1w",
                                         "1M",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a rate limit."
+                                      "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                     },
                                     "request_max_limit": {
                                       "type": "number",
@@ -83205,9 +83261,10 @@
                                         "1d",
                                         "1w",
                                         "1M",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a rate limit."
+                                      "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                     },
                                     "token_current_usage": {
                                       "type": "number",
@@ -83247,9 +83304,10 @@
                                     "1w",
                                     "1M",
                                     "1Q",
-                                    "1Y"
+                                    "1Y",
+                                    "never"
                                   ],
-                                  "description": "Reset duration for a budget."
+                                  "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                 },
                                 "reset_config": {
                                   "type": "object",
@@ -83298,9 +83356,10 @@
                                   "1d",
                                   "1w",
                                   "1M",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a rate limit."
+                                "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                               },
                               "request_max_limit": {
                                 "type": "number",
@@ -83313,9 +83372,10 @@
                                   "1d",
                                   "1w",
                                   "1M",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a rate limit."
+                                "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                               },
                               "token_current_usage": {
                                 "type": "number",
@@ -83630,9 +83690,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -83681,9 +83742,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -83696,9 +83758,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -83738,9 +83801,10 @@
                             "1w",
                             "1M",
                             "1Q",
-                            "1Y"
+                            "1Y",
+                            "never"
                           ],
-                          "description": "Reset duration for a budget."
+                          "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                         },
                         "reset_config": {
                           "type": "object",
@@ -83789,9 +83853,10 @@
                           "1d",
                           "1w",
                           "1M",
-                          "1Y"
+                          "1Y",
+                          "never"
                         ],
-                        "description": "Reset duration for a rate limit."
+                        "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                       },
                       "request_max_limit": {
                         "type": "number",
@@ -83804,9 +83869,10 @@
                           "1d",
                           "1w",
                           "1M",
-                          "1Y"
+                          "1Y",
+                          "never"
                         ],
-                        "description": "Reset duration for a rate limit."
+                        "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                       },
                       "token_current_usage": {
                         "type": "number",
@@ -84093,9 +84159,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -84144,9 +84211,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -84159,9 +84227,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -84201,9 +84270,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -84252,9 +84322,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -84267,9 +84338,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -84616,9 +84688,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -84667,9 +84740,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -84682,9 +84756,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -84724,9 +84799,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -84775,9 +84851,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -84790,9 +84867,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -85135,9 +85213,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -85186,9 +85265,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -85201,9 +85281,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -85243,9 +85324,10 @@
                             "1w",
                             "1M",
                             "1Q",
-                            "1Y"
+                            "1Y",
+                            "never"
                           ],
-                          "description": "Reset duration for a budget."
+                          "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                         },
                         "reset_config": {
                           "type": "object",
@@ -85298,9 +85380,10 @@
                               "1d",
                               "1w",
                               "1M",
-                              "1Y"
+                              "1Y",
+                              "never"
                             ],
-                            "description": "Reset duration for a rate limit."
+                            "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                           },
                           "request_max_limit": {
                             "type": "number",
@@ -85313,9 +85396,10 @@
                               "1d",
                               "1w",
                               "1M",
-                              "1Y"
+                              "1Y",
+                              "never"
                             ],
-                            "description": "Reset duration for a rate limit."
+                            "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                           },
                           "token_current_usage": {
                             "type": "number",
@@ -85614,9 +85698,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -85665,9 +85750,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -85680,9 +85766,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -85722,9 +85809,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -85773,9 +85861,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -85788,9 +85877,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -86207,9 +86297,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -86258,9 +86349,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -86273,9 +86365,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -86315,9 +86408,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -86366,9 +86460,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -86381,9 +86476,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -86720,9 +86816,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -86771,9 +86868,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -86786,9 +86884,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -86828,9 +86927,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -86879,9 +86979,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -86894,9 +86995,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -87253,9 +87355,10 @@
                                         "1w",
                                         "1M",
                                         "1Q",
-                                        "1Y"
+                                        "1Y",
+                                        "never"
                                       ],
-                                      "description": "Reset duration for a budget."
+                                      "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                                     },
                                     "reset_config": {
                                       "type": "object",
@@ -87304,9 +87407,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "request_max_limit": {
                                     "type": "number",
@@ -87319,9 +87423,10 @@
                                       "1d",
                                       "1w",
                                       "1M",
-                                      "1Y"
+                                      "1Y",
+                                      "never"
                                     ],
-                                    "description": "Reset duration for a rate limit."
+                                    "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                                   },
                                   "token_current_usage": {
                                     "type": "number",
@@ -87361,9 +87466,10 @@
                                   "1w",
                                   "1M",
                                   "1Q",
-                                  "1Y"
+                                  "1Y",
+                                  "never"
                                 ],
-                                "description": "Reset duration for a budget."
+                                "description": "Reset duration for a budget. `never` keeps usage until it is reset by hand."
                               },
                               "reset_config": {
                                 "type": "object",
@@ -87412,9 +87518,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "request_max_limit": {
                               "type": "number",
@@ -87427,9 +87534,10 @@
                                 "1d",
                                 "1w",
                                 "1M",
-                                "1Y"
+                                "1Y",
+                                "never"
                               ],
-                              "description": "Reset duration for a rate limit."
+                              "description": "Reset duration for a rate limit. `never` keeps the counter until it is reset by hand."
                             },
                             "token_current_usage": {
                               "type": "number",
@@ -160557,7 +160665,7 @@
           },
           "reset_duration": {
             "type": "string",
-            "description": "Reset duration (e.g., \"30s\", \"5m\", \"1h\", \"1d\", \"1w\", \"1M\", \"1Q\")"
+            "description": "Reset duration (e.g., \"30s\", \"5m\", \"1h\", \"1d\", \"1w\", \"1M\", \"1Q\"), or \"never\" for a budget that never resets"
           },
           "reset_config": {
             "type": "object",

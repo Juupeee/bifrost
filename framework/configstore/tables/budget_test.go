@@ -498,3 +498,47 @@ func TestTableBudgetBeforeSaveCountsTheBusinessUnitOwner(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "more than one owner")
 }
+
+// TestNeverResetDurationHelpers pins how "never" passes validation, ranks after
+// every finite window, and stays rejected by the strict ParseDuration.
+func TestNeverResetDurationHelpers(t *testing.T) {
+	assert.True(t, IsNeverResetDuration(ResetDurationNever))
+	assert.False(t, IsNeverResetDuration("Never"), "the value is case-sensitive like every other duration")
+
+	require.NoError(t, ValidateResetDuration(ResetDurationNever))
+	require.NoError(t, ValidateResetDuration("1M"))
+	assert.Error(t, ValidateResetDuration("0d"))
+	assert.Error(t, ValidateResetDuration("forever"))
+
+	_, err := ParseDuration(ResetDurationNever)
+	assert.Error(t, err, "callers that need a window length must handle never explicitly")
+
+	never, err := ResetDurationRank(ResetDurationNever)
+	require.NoError(t, err)
+	year, err := ResetDurationRank("1Y")
+	require.NoError(t, err)
+	assert.Greater(t, never, year)
+}
+
+// TestNeverBudgetSavesAndAcceptsOnlyForeverOverrides verifies a never budget
+// persists, and that a cycles override is rejected because no cycle ever closes.
+func TestNeverBudgetSavesAndAcceptsOnlyForeverOverrides(t *testing.T) {
+	db := setupBudgetTestDB(t)
+
+	budget := &TableBudget{
+		ID:            "budget-never",
+		MaxLimit:      100,
+		ResetDuration: ResetDurationNever,
+		LastReset:     time.Now().UTC(),
+	}
+	require.NoError(t, db.Create(budget).Error)
+
+	err := budget.SetOverride(25, BudgetOverrideModeCycles, 2)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "never resets")
+	assert.Equal(t, BudgetOverrideModeNone, budget.OverrideMode, "a rejected override leaves the budget untouched")
+
+	require.NoError(t, budget.SetOverride(25, BudgetOverrideModeForever, 0))
+	require.NoError(t, db.Save(budget).Error)
+	assert.Equal(t, 125.0, budget.EffectiveMaxLimit())
+}

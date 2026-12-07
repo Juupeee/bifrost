@@ -35,7 +35,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import Toggle from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { resetDurationOptions, supportsCalendarAlignment } from "@/lib/constants/governance";
+import { isNeverResetDuration, resetDurationOptions, supportsCalendarAlignment } from "@/lib/constants/governance";
 import { ProviderLabels, ProviderName } from "@/lib/constants/logs";
 import { getBusinessUnitPicker } from "@/lib/registries/businessUnitPicker";
 import { getUserPicker } from "@/lib/registries/userPicker";
@@ -979,6 +979,8 @@ export default function VirtualKeySheet({ virtualKey, defaultOwner, onSave, onCa
 
 	const parseResetDurationMs = (duration?: string) => {
 		if (!duration) return null;
+		// Sort key only: a never-resetting budget ranks after every finite window, as on the server.
+		if (isNeverResetDuration(duration)) return Number.POSITIVE_INFINITY;
 		const match = duration.match(/^(\d+(?:\.\d+)?)(ms|s|m|h|d|w|M|Q|Y)$/);
 		if (!match) return null;
 		const amount = Number(match[1]);
@@ -1742,7 +1744,10 @@ export default function VirtualKeySheet({ virtualKey, defaultOwner, onSave, onCa
 																<div key={budget.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
 																	<div className="min-w-0">
 																		<p className="truncate text-sm font-medium">
-																			{label} · {t("virtualKeys.resetsEvery", { period: parseResetPeriod(budget.reset_duration) })}
+																			{label} ·{" "}
+																			{isNeverResetDuration(budget.reset_duration)
+																				? t("virtualKeys.neverResets")
+																				: t("virtualKeys.resetsEvery", { period: parseResetPeriod(budget.reset_duration) })}
 																		</p>
 																		<p className="text-muted-foreground text-xs">
 																			{t("virtualKeys.baseAmount", { amount: formatCurrency(budget.max_limit) })}
