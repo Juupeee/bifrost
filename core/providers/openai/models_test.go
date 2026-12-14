@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/stretchr/testify/require"
 	"github.com/valyala/fasthttp"
@@ -117,4 +118,22 @@ func TestModelRetrieveUpstreamErrorIsPropagated(t *testing.T) {
 	require.NotNil(t, bifrostErr)
 	require.Equal(t, schemas.Ptr(http.StatusNotFound), bifrostErr.StatusCode)
 	require.Contains(t, bifrostErr.Error.Message, "does not exist")
+}
+
+// OpenAI's ListModelsResponse defines object as required and constrained to "list", and clients
+// that validate the envelope reject a listing whose object is empty. The Bedrock converter
+// already stamps the same value.
+func TestToOpenAIListModelsResponseMarksTheListObject(t *testing.T) {
+	t.Parallel()
+
+	ownedBy := "openai"
+	response := ToOpenAIListModelsResponse(&schemas.BifrostListModelsResponse{
+		Data: []schemas.Model{{ID: "gpt-5", OwnedBy: &ownedBy}},
+	})
+	require.NotNil(t, response)
+	require.Equal(t, "list", response.Object)
+
+	body, err := sonic.Marshal(response)
+	require.NoError(t, err)
+	require.Contains(t, string(body), `"object":"list"`)
 }
